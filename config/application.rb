@@ -24,6 +24,7 @@ module Databank2
 
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 8.1
+    config.solid_queue.connects_to = { database: { writing: :queue } } unless Rails.env.test?
 
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.

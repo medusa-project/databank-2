@@ -57,6 +57,8 @@ class Dataset < ApplicationRecord
   has_associated_audits
 
   has_many :datafiles,         dependent: :destroy
+  has_many :cloud_imports, dependent: :destroy
+  has_many :cloud_connections, dependent: :destroy
   has_many :dataset_access_grants, -> { order(:email, :access_level) }, dependent: :destroy
   has_many :creators,          -> { order(Arel.sql("COALESCE(row_position, position) ASC, id ASC")) }, dependent: :destroy
   has_many :contributors,      -> { order(Arel.sql("COALESCE(row_position, position) ASC, id ASC")) }, dependent: :destroy

@@ -1,4 +1,16 @@
 Rails.application.routes.draw do
+  get "integrations/:provider/callback", to: "cloud_imports#callback", as: :cloud_import_callback,
+      constraints: { provider: /google_drive|box/ }
+  scope "datasets/:dataset_key/cloud/:provider", constraints: { provider: /google_drive|box/ } do
+    post "authorize", to: "cloud_imports#authorize"
+    get "picker", to: "cloud_imports#picker"
+    post "preview", to: "cloud_imports#preview"
+    get "imports", to: "cloud_imports#index"
+    post "imports", to: "cloud_imports#create"
+    delete "authorization", to: "cloud_imports#disconnect"
+    delete "imports/:id", to: "cloud_imports#destroy"
+    delete "imports/:id/notice", to: "cloud_imports#dismiss"
+  end
   post "files", to: "tus_files#create"
   post "files/", to: "tus_files#create"
   patch "files/:id", to: "tus_files#update"

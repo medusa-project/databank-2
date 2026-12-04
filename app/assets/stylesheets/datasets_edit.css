@@ -359,3 +359,8 @@
   display: inline-block;
   margin: 0;
 }
+
+[data-controller~="cloud-import"] .idb-button-primary,
+[data-controller~="cloud-import"] .idb-button-secondary {
+  transition: none;
+}
