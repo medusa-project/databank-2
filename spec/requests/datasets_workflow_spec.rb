@@ -21,7 +21,7 @@ RSpec.describe "Datasets workflow", type: :request do
       dataset: {
         title: "Draft Dataset",
         description: "Initial description",
-        keywords: "climate,temperature",
+        keywords: "climate;temperature",
         subject: "Environmental Science",
         license: "CC-BY-4.0",
         publisher: "Illinois Data Bank"
@@ -39,7 +39,7 @@ RSpec.describe "Datasets workflow", type: :request do
       dataset: {
         title: "Updated Dataset",
         description: "Updated description",
-        keywords: "climate,temperature,time-series",
+        keywords: "climate;temperature;time-series",
         subject: "Earth Systems",
         license: "CC0",
         publisher: "University Library"
@@ -89,7 +89,7 @@ RSpec.describe "Datasets workflow", type: :request do
     dataset.reload
     expect(dataset).to be_published
     expect(dataset.title).to eq("Updated Dataset")
-    expect(dataset.keywords).to eq("climate,temperature,time-series")
+    expect(dataset.keywords).to eq("climate;temperature;time-series")
     expect(dataset.subject).to eq("Earth Systems")
     expect(dataset.license).to eq("CC0")
     expect(dataset.publisher).to eq("University Library")

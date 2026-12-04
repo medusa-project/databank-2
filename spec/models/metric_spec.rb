@@ -182,7 +182,7 @@ RSpec.describe Metric, type: :model do
     let(:published_dataset) do
       create(:dataset, publication_state: :published, identifier: "10.5555/export",
         title: 'Measurements, "quoted"', description: "Export description",
-        keywords: "water,soil", subject: "Environmental Science",
+        keywords: "water;soil", subject: "Environmental Science",
         published_at: Time.zone.parse("2024-02-03 12:00:00"), release_date: Date.new(2024, 2, 3))
     end
     let(:attachment) { create(:datafile, dataset: published_dataset) }
@@ -223,11 +223,11 @@ RSpec.describe Metric, type: :model do
 
       rows = CSV.read(METRICS_CONFIG[:datasets_tsv][:relative_path], col_sep: "\t", quote_char: nil)
       expect(rows).to eq([
-        %w[doi ingest_date release_date num_files num_bytes total_downloads num_relationships num_creators subject citation_text],
+        %w[doi ingest_date release_date num_files num_bytes total_downloads num_relationships num_creators subject keywords citation_text],
         [
           published_dataset.identifier, published_dataset.created_at.to_date.iso8601, "2024-02-03",
           "2", (attachment.binary_size + 123).to_s, "7", "1", "1",
-          "Environmental Science", published_dataset.plain_text_citation
+          "Environmental Science", "water;soil", published_dataset.plain_text_citation
         ]
       ])
       expect(described_class.in_progress?(:datasets_tsv)).to be(false)
@@ -294,7 +294,7 @@ RSpec.describe Metric, type: :model do
         [
           published_dataset.key, published_dataset.identifier, "2024-02-03",
           'Foundation, "A" (GRANT-1); Legacy Foundation (AWARD-2)',
-          'Measurements, "quoted"', "water,soil",
+             'Measurements, "quoted"', "water;soil",
           "Alice Example | alice@example.edu", "Environmental Science"
         ]
       ])
@@ -334,7 +334,7 @@ RSpec.describe Metric, type: :model do
   end
 
   {
-    datasets_tsv: %w[doi ingest_date release_date num_files num_bytes total_downloads num_relationships num_creators subject citation_text],
+    datasets_tsv: %w[doi ingest_date release_date num_files num_bytes total_downloads num_relationships num_creators subject keywords citation_text],
     datafiles_csv: %w[doi pub_date filename file_format num_bytes total_downloads],
     container_contents_csv: %w[doi container_filename content_filepath content_filename file_format],
     funders_csv: %w[doi funder grant],
