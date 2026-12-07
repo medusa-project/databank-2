@@ -48,11 +48,6 @@ class User < ApplicationRecord
     end
 
     def user_role(auth)
-      # TEMPORARY DEBUG
-      Rails.logger.warn("Determining user role for auth: #{auth.inspect}")
-      Rails.logger.warn("Admin netids: #{admin_netids.inspect}")
-      Rails.logger.warn("Auth email: #{auth["info"]["email"]}")
-      Rails.logger.warn("Auth UID: #{auth["uid"]}")
       return "admin" if admin_netids.include?(auth["info"]["email"].split("@").first)
 
       return "curator" if ManagedCurator.exists?(email: auth["info"]["email"].strip.downcase)
