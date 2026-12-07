@@ -18,6 +18,36 @@ RSpec.describe User, type: :model do
     expect(described_class::ROLES).to eq(%w[depositor curator admin guest no_deposit])
   end
 
+  describe ".admin_netids" do
+    around do |example|
+      cached_admin_netids = described_class.instance_variable_get(:@admin_netids)
+      described_class.remove_instance_variable(:@admin_netids) if described_class.instance_variable_defined?(:@admin_netids)
+      example.run
+    ensure
+      described_class.instance_variable_set(:@admin_netids, cached_admin_netids) unless cached_admin_netids.nil?
+    end
+
+    it "caches normalized admin netids" do
+      admin_config = { netids: " alpha, beta " }.with_indifferent_access
+      stub_const("IDB_CONFIG", { admin: admin_config }.with_indifferent_access)
+      expect(admin_config).to receive(:[]).with(:netids).once.and_call_original
+
+      expect(described_class.admin_netids).to eq(%w[alpha beta])
+      expect(described_class.admin_netids).to eq(%w[alpha beta])
+      expect(described_class.admin_netids).to be_frozen
+    end
+
+    it "caches an empty list when no admin netids are configured" do
+      stub_const("IDB_CONFIG", { admin: { netids: "  " } }.with_indifferent_access)
+
+      first_result = described_class.admin_netids
+      second_result = described_class.admin_netids
+
+      expect(first_result).to eq([])
+      expect(second_result).to equal(first_result)
+    end
+  end
+
   it "builds a guest user" do
     guest = described_class.guest
 

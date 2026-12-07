@@ -9,19 +9,12 @@ class User < ApplicationRecord
   class << self
     # Cache the admin netids to avoid repeated config parsing
     def admin_netids
-      @admin_netids ||= begin
-        admin_netids_str = IDB_CONFIG[:admin][:netids].to_s.strip
-        return [] if admin_netids_str.blank?
-
-        admin_netids_str.split(",").map { |x| x.strip }
-      end
+      @admin_netids ||= IDB_CONFIG[:admin][:netids].to_s.split(",").map(&:strip).reject(&:blank?).freeze
     end
 
     def from_omniauth(auth)
-      return unless auth && auth[:uid]
+      return unless auth && auth["info"]["email"]
 
-      # In auth response, the uid is just a netid for shibboleth users, and does not include email address
-      # However, databank configures the uid to be eppn, which is the email address
       user = User.find_by(provider: auth["provider"], email: auth["info"]["email"])
       if user
         user.update_with_omniauth(auth)
