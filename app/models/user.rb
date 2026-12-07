@@ -79,6 +79,11 @@ class User < ApplicationRecord
   end
 
   def self.user_role(auth)
+    # TEMPORARY DEBUG
+    Rails.logger.debug("Determining user role for auth: #{auth.inspect}")
+    Rails.logger.debug("Admin UIDs: #{IDB_CONFIG[:admin].inspect}")
+    Rails.logger.debug("Auth UID: #{auth["uid"]}")
+    Rails.logger.debug("Auth Email: #{auth["info"]["email"]}")
     return "admin" if IDB_CONFIG[:admin].include?(auth["uid"])
 
     return "curator" if ManagedCurator.exists?(email: auth["info"]["email"].strip.downcase)

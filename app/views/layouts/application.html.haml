@@ -56,10 +56,6 @@
       %meta{:content => "#{@dataset.identifier}", :name => "citation_doi"}/
       %meta{:content => "en", :name => "citation_language"}/
   %body{style: "margin: 0; padding: 0;", data: {controller: "navigation"}}
-    -# TEMPORARY DEBUG
-    =debug(params)
-    -if logged_in?
-      =debug(current_user)
     %ilw-page
       = render "shared/header"
       %main#main-content
