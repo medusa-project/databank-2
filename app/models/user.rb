@@ -79,6 +79,10 @@ class User < ApplicationRecord
   end
 
   def self.user_role(auth)
+    return "admin" if IDB_CONFIG[:admin].include?(auth["uid"])
+
+    return "curator" if ManagedCurator.exists?(email: auth["info"]["email"].strip.downcase)
+
     affiliations = auth.dig("extra", "raw_info", "iTrustAffiliation")
     return "no_deposit" unless affiliations.respond_to?(:split)
 
@@ -96,37 +100,7 @@ class User < ApplicationRecord
   end
 
   def config_admin?
-    self.class.config_admin?(uid: uid, email: email, username: username)
-  end
-
-  def self.config_admin?(uid:, email:, username: nil)
-    identifiers = normalized_admin_identifiers(uid: uid, email: email, username: username)
-    return false if identifiers.empty?
-
-    (configured_admin_netids + configured_admin_emails).any? do |configured_identifier|
-      identifiers.include?(configured_identifier)
-    end
-  end
-
-  def self.configured_admin_netids
-    raw_netids = IdbConfig.fetch(:admin, :netids, default: "")
-
-    raw_netids.to_s.split(",").map { |value| normalize_admin_identifier(value) }.reject(&:blank?).uniq
-  end
-
-  def self.configured_admin_emails
-    configured_admin_netids.map { |netid| illinois_email_for(netid) }
-  end
-
-  def self.normalized_admin_identifiers(uid:, email:, username: nil)
-    [ uid, email, username, illinois_email_for(username) ]
-      .map { |value| normalize_admin_identifier(value) }
-      .reject(&:blank?)
-      .uniq
-  end
-
-  def self.normalize_admin_identifier(value)
-    value.to_s.strip.downcase
+    IDB_CONFIG[:admin].include?(uid)
   end
 
   def self.illinois_email_for(netid)

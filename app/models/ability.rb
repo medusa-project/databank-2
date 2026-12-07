@@ -9,6 +9,11 @@ class Ability
       return
     end
 
+    if user.admin?
+      can :manage, :all
+      return
+    end
+
     can :read, Dataset, &:publicly_readable_now?
     can :view_files, Dataset, &:files_publicly_readable_now?
     can :create, Dataset if user.depositor?
