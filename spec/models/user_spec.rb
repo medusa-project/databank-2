@@ -61,22 +61,30 @@ RSpec.describe User, type: :model do
     expect(build(:user, role: "curator")).not_to be_admin
   end
 
-  it "treats configured legacy admin netids as admin users" do
-    allow(IdbConfig).to receive(:fetch).with(:admin, :netids, default: "").and_return("alpha, beta")
-
-    expect(build(:user, role: "depositor", uid: "alpha", email: "alpha@illinois.edu")).to be_admin
-    expect(build(:user, role: "depositor", uid: "gamma", email: "beta@illinois.edu")).to be_admin
-  end
-
   it "treats admin and curator roles as curator-capable" do
     expect(build(:user, role: "admin")).to be_curator
     expect(build(:user, role: "curator")).to be_curator
   end
 
-  it "treats configured legacy admin netids as curator-capable" do
-    allow(IdbConfig).to receive(:fetch).with(:admin, :netids, default: "").and_return("alpha")
+  describe "Shibboleth admin role assignment" do
+    around do |example|
+      cached_admin_netids = described_class.instance_variable_get(:@admin_netids)
+      described_class.remove_instance_variable(:@admin_netids) if described_class.instance_variable_defined?(:@admin_netids)
+      example.run
+    ensure
+      described_class.instance_variable_set(:@admin_netids, cached_admin_netids) unless cached_admin_netids.nil?
+    end
 
-    expect(build(:user, role: "depositor", uid: "alpha", email: "alpha@illinois.edu")).to be_curator
+    it "assigns admin to configured email netids and grants curator capability" do
+      stub_const("IDB_CONFIG", { admin: { netids: "alpha" } }.with_indifferent_access)
+      auth = auth_hash(provider: "shibboleth", uid: "shib-user", email: "alpha@illinois.edu")
+
+      user = described_class.from_omniauth(auth)
+
+      expect(user.role).to eq("admin")
+      expect(user).to be_admin
+      expect(user).to be_curator
+    end
   end
 
   it "checks curator access by email when role alone is insufficient" do
@@ -104,9 +112,10 @@ RSpec.describe User, type: :model do
     expect(exception_user).to be_depositor
   end
 
-  it "returns nil from omniauth when the auth payload is missing or lacks a uid" do
+  it "returns nil from omniauth when the auth payload is missing info or an email" do
     expect(described_class.from_omniauth(nil)).to be_nil
     expect(described_class.from_omniauth({ "provider" => "developer" })).to be_nil
+    expect(described_class.from_omniauth({ "provider" => "developer", "info" => {} })).to be_nil
   end
 
   it "creates a new user from omniauth when one does not exist" do
@@ -123,16 +132,43 @@ RSpec.describe User, type: :model do
     expect(user.role).to eq("depositor")
   end
 
-  it "updates an existing user from omniauth" do
+  it "rejects omniauth when the provider uid exists with a different email" do
     user = create(:user, provider: "developer", uid: "existing-user", email: "old@example.edu", username: "old", name: "Old Name", role: "guest")
     auth = auth_hash(uid: "existing-user", email: "updated@example.edu", name: "Updated Name", role: "curator")
+    returned_user = nil
 
-    returned_user = described_class.from_omniauth(auth)
+    expect do
+      returned_user = described_class.from_omniauth(auth)
+    end.not_to change(described_class, :count)
+
+    expect(returned_user).to be_nil
+    expect(user.reload.attributes).to include("email" => "old@example.edu", "username" => "old", "name" => "Old Name", "role" => "guest")
+  end
+
+  it "rejects omniauth when the email belongs to a different uid" do
+    user = create(:user, provider: "developer", uid: "existing-user", email: "existing@example.edu", username: "existing", name: "Existing User", role: "guest")
+    auth = auth_hash(uid: "different-user", email: "existing@example.edu", name: "Updated Name", role: "curator")
+    returned_user = nil
+
+    expect do
+      returned_user = described_class.from_omniauth(auth)
+    end.not_to change(described_class, :count)
+
+    expect(returned_user).to be_nil
+    expect(user.reload.attributes).to include("uid" => "existing-user", "name" => "Existing User", "role" => "guest")
+  end
+
+  it "updates an existing user when both provider uid and email match" do
+    user = create(:user, provider: "developer", uid: "existing-user", email: "existing@example.edu", username: "existing", name: "Old Name", role: "guest")
+    auth = auth_hash(uid: "existing-user", email: "existing@example.edu", name: "Updated Name", role: "curator")
+    returned_user = nil
+
+    expect do
+      returned_user = described_class.from_omniauth(auth)
+    end.not_to change(described_class, :count)
 
     expect(returned_user.id).to eq(user.id)
-    expect(user.reload.email).to eq("updated@example.edu")
-    expect(user.username).to eq("updated")
-    expect(user.name).to eq("Updated Name")
+    expect(user.reload.name).to eq("Updated Name")
     expect(user.role).to eq("curator")
   end
 

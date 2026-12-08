@@ -13,15 +13,23 @@ class User < ApplicationRecord
     end
 
     def from_omniauth(auth)
-      return unless auth && auth["info"]["email"]
+      info = auth["info"] if auth.respond_to?(:[])
+      return unless info.is_a?(Hash) && info["email"].present?
 
-      user = User.find_by(provider: auth["provider"], email: auth["info"]["email"])
-      if user
-        user.update_with_omniauth(auth)
+      provider = auth["provider"]
+      uid = auth["uid"]
+      return if provider.blank? || uid.blank?
+
+      user_by_uid = User.find_by(provider: provider, uid: uid)
+      user_by_email = User.find_by(email: info["email"])
+
+      if user_by_uid || user_by_email
+        return unless user_by_uid && user_by_email && user_by_uid.id == user_by_email.id
+
+        user_by_uid.update_with_omniauth(auth)
       else
-        user = User.create_with_omniauth(auth)
+        User.create_with_omniauth(auth)
       end
-      user
     end
 
     def guest

@@ -43,10 +43,17 @@ RSpec.describe "Admin page", type: :request do
     expect(response).to have_http_status(:ok)
   end
 
-  it "treats configured legacy admin netids as admin and curator-capable" do
-    allow(IdbConfig).to receive(:fetch).with(:admin, :netids, default: "").and_return("alpha")
+  it "treats Shibboleth users whose netid is configured as admin and curator-capable" do
+    allow(User).to receive(:admin_netids).and_return([ "alpha" ])
+    auth = OmniAuth::AuthHash.new(
+      provider: "shibboleth",
+      uid: "alpha",
+      info: { email: "alpha@illinois.edu", name: "Alpha User", role: "depositor" }
+    )
 
-    sign_in_as(email: "alpha@illinois.edu", name: "Alpha User", role: "depositor", uid: "alpha")
+    post "/auth/shibboleth/callback", env: { "omniauth.auth" => auth }
+
+    expect(User.find_by!(email: "alpha@illinois.edu").role).to eq("admin")
 
     get admin_path
     expect(response).to have_http_status(:ok)

@@ -67,6 +67,16 @@ RSpec.describe "Sessions Shibboleth", type: :request do
     expect(response.body).to include("The supplied credentials could not be authenciated.")
   end
 
+  it "rejects an auth hash without info as unauthorized" do
+    auth = OmniAuth::AuthHash.new(provider: "shibboleth", uid: "missing-info")
+
+    post "/auth/shibboleth/callback", env: { "omniauth.auth" => auth }
+
+    expect(response).to redirect_to(root_path)
+    follow_redirect!
+    expect(response.body).to include("The supplied credentials could not be authenciated.")
+  end
+
   it "does not show no-deposit warning when user has an admin-managed deposit exception" do
     ManagedDepositException.create!(email: "special.depositor@example.edu")
 
