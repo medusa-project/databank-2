@@ -28,13 +28,13 @@
 				- if can?(:manage, dataset)
 					.idb-curator-only-section
 						%p.idb-curator-only-kicker Curator Only
-						= render "datasets/edit/cloud_import", dataset: dataset, provider: "google_drive", name: "Google Drive"
-						= render "datasets/edit/cloud_import", dataset: dataset, provider: "box", name: "Box"
 						.idb-metadata-grid
 							.idb-grid-col-3
 								= semantic_action_button action: :add, label: "Import from Globus", url: import_from_globus_dataset_path(dataset), type: "button"
 							.idb-grid-col-9
 								%p After a Globus transfer finishes, import the files into this dataset. Existing filenames are skipped; repeat after each transfer to import new files.
+						= render "datasets/edit/cloud_import", dataset: dataset, provider: "google_drive", name: "Google Drive"
+						= render "datasets/edit/cloud_import", dataset: dataset, provider: "box", name: "Box"
 
 			- else
 				%p Advanced upload options are available for draft datasets you can edit.
