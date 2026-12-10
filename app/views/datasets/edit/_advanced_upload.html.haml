@@ -4,6 +4,8 @@
 			%h2.idb-section-title Advanced Upload Options
 		.idb-section-body
 			- if can?(:manage, dataset) && dataset.draft?
+        = render "datasets/edit/cloud_import", dataset: dataset, provider: "google_drive", name: "Google Drive"
+        = render "datasets/edit/cloud_import", dataset: dataset, provider: "box", name: "Box"
 				.idb-metadata-grid
 					.idb-grid-col-5
 						= semantic_action_button action: :submit, label: "Import from Globus", url: import_from_globus_dataset_path(dataset), type: "button"

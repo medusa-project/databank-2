@@ -1,29 +1,31 @@
 %section{data: { controller: "cloud-import", cloud_import_provider_value: provider,
   cloud_import_name_value: name, cloud_import_base_value: "/datasets/#{dataset.key}/cloud/#{provider}" },
   aria: { label: "#{name} import" }}
-  %h3= "Import from #{name}"
-  %p
-    Curator pilot: authorize your account, select one ordinary file, and confirm the independent copy.
-    Maximum size is 150 GB. Existing filenames cannot be overwritten.
-  %button.idb-button-primary{type: "button", disabled: true, data: { cloud_import_target: "start", action: "cloud-import#authorize" }}
-    = "Import from #{name}"
-  %p{role: "alert", data: { cloud_import_target: "error" }}
-  %p.sr-only{role: "status", aria: { atomic: "true" }, data: { cloud_import_target: "announcement" }}
-  %ul{data: { cloud_import_target: "list" }, tabindex: "-1", aria: { label: "#{name} import notifications" }}
-  %dialog{data: { cloud_import_target: "confirmation", action: "close->cloud-import#restoreFocus cancel->cloud-import#cancelSelection" },
-    aria: { labelledby: "#{provider}-confirmation-title", describedby: "#{provider}-confirmation-details" }}
-    %h3{id: "#{provider}-confirmation-title"}= "Confirm #{name} import"
-    %div{id: "#{provider}-confirmation-details"}
-      %dl
-        %dt Filename
-        %dd{data: { cloud_import_target: "selectedName" }}
-        %dt Size
-        %dd{data: { cloud_import_target: "selectedSize" }}
-      %p This creates an independent copy. Later changes to the source file will not update it.
-    %button.idb-button-primary{type: "button", data: { action: "cloud-import#confirm", cloud_import_target: "confirmButton" }} Start import
-    %button.idb-button-secondary{type: "button", data: { action: "cloud-import#cancelSelection" }} Cancel
-  - if provider == "box"
-    %dialog{data: { cloud_import_target: "boxDialog" }, aria: { labelledby: "box-picker-title" }}
-      %h3#box-picker-title{tabindex: "-1"} Select one file from Box
-      #box-picker-container
-      %button.idb-button-secondary{type: "button", data: { cloud_import_target: "boxCancel" }} Cancel
+  .idb-metadata-grid
+    .idb-grid-col-5
+      %button.idb-button-primary{type: "button", disabled: true, data: { cloud_import_target: "start", action: "cloud-import#authorize" }}
+        = "Import from #{name}"
+    .idb-grid-col-7
+      %p
+        Curator pilot: authorize your account, select one ordinary file, and confirm the independent copy.
+        Maximum size is 150 GB. Existing filenames cannot be overwritten.
+      %p{role: "alert", data: { cloud_import_target: "error" }}
+      %p.sr-only{role: "status", aria: { atomic: "true" }, data: { cloud_import_target: "announcement" }}
+      %ul{data: { cloud_import_target: "list" }, tabindex: "-1", aria: { label: "#{name} import notifications" }}
+      %dialog{data: { cloud_import_target: "confirmation", action: "close->cloud-import#restoreFocus cancel->cloud-import#cancelSelection" },
+        aria: { labelledby: "#{provider}-confirmation-title", describedby: "#{provider}-confirmation-details" }}
+        %h3{id: "#{provider}-confirmation-title"}= "Confirm #{name} import"
+        %div{id: "#{provider}-confirmation-details"}
+          %dl
+            %dt Filename
+            %dd{data: { cloud_import_target: "selectedName" }}
+            %dt Size
+            %dd{data: { cloud_import_target: "selectedSize" }}
+          %p This creates an independent copy. Later changes to the source file will not update it.
+        %button.idb-button-primary{type: "button", data: { action: "cloud-import#confirm", cloud_import_target: "confirmButton" }} Start import
+        %button.idb-button-secondary{type: "button", data: { action: "cloud-import#cancelSelection" }} Cancel
+      - if provider == "box"
+        %dialog{data: { cloud_import_target: "boxDialog" }, aria: { labelledby: "box-picker-title" }}
+          %h3#box-picker-title{tabindex: "-1"} Select one file from Box
+          #box-picker-container
+          %button.idb-button-secondary{type: "button", data: { cloud_import_target: "boxCancel" }} Cancel

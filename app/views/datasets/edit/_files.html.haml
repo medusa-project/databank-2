@@ -8,9 +8,6 @@
       - if can?(:manage, dataset)
         .idb-file-metadata-actions
           = link_to "Advanced File Management", dataset_datafiles_path(dataset), class: "idb-button-primary"
-        - if dataset.draft? && current_user&.curator?
-          = render "datasets/edit/cloud_import", dataset: dataset, provider: "google_drive", name: "Google Drive"
-          = render "datasets/edit/cloud_import", dataset: dataset, provider: "box", name: "Box"
       - if dataset.draft? && dataset.previous_version_dataset.present? && can?(:update, dataset)
         .idb-file-metadata-actions
           %button.idb-button-primary{type: "submit", form: "copy-version-files-form"} Copy Files from Previous Version
