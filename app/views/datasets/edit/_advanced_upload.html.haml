@@ -3,22 +3,15 @@
 		%summary
 			%h2.idb-section-title Advanced Upload Options
 		.idb-section-body
-			- if can?(:manage, dataset) && dataset.draft?
-				= render "datasets/edit/cloud_import", dataset: dataset, provider: "google_drive", name: "Google Drive"
-				= render "datasets/edit/cloud_import", dataset: dataset, provider: "box", name: "Box"
-				.idb-metadata-grid
-					.idb-grid-col-5
-						= semantic_action_button action: :submit, label: "Import from Globus", url: import_from_globus_dataset_path(dataset), type: "button"
-					.idb-grid-col-7
-						%p After a Globus transfer finishes, import the files into this dataset. Existing filenames are skipped; repeat after each transfer to import new files.
-
 			- if dataset.draft?
 				.idb-metadata-grid
-					.idb-grid-col-5
+					.idb-grid-col-3
 						.idb-row-actions-inline{data: { controller: "api-token", api_token_current_url_value: get_current_token_dataset_path(dataset), api_token_renew_url_value: get_new_token_dataset_path(dataset), api_token_dataset_key_value: dataset.key }}
-							%button.idb-button-primary{type: "button", data: { action: "api-token#open" }} Get token for command line tools
+							%button.idb-button-primary{type: "button", data: { action: "api-token#open" }}
+								%i.idb-button-icon.fa-solid.fa-key{aria: { hidden: "true" }}
+								Get token for command line tools
 							= render "datasets/api_modal", dataset: dataset
-					.idb-grid-col-7
+					.idb-grid-col-9
 						%p
 							For Illinois Data Bank, cURL can be used only for files
 							%strong up to 4 GB.
@@ -27,10 +20,21 @@
 							%strong up to 50 GB.
 
 				.idb-metadata-grid
-					.idb-grid-col-5
-						%button.idb-button-primary{type: "button", onclick: "window.open('https://forms.illinois.edu/sec/1813779862', '_blank')"} Request large file transfer
-					.idb-grid-col-7
+					.idb-grid-col-3
+						= semantic_action_button action: :up, label: "Request large file transfer", url: "https://forms.illinois.edu/sec/1813779862", type: "button"
+					.idb-grid-col-9
 						%p Files larger than 50GB require special handling.
 						%p See the large file transfer request form for details
+				- if can?(:manage, dataset)
+					.idb-curator-only-section
+						%p.idb-curator-only-kicker Curator Only
+						= render "datasets/edit/cloud_import", dataset: dataset, provider: "google_drive", name: "Google Drive"
+						= render "datasets/edit/cloud_import", dataset: dataset, provider: "box", name: "Box"
+						.idb-metadata-grid
+							.idb-grid-col-3
+								= semantic_action_button action: :add, label: "Import from Globus", url: import_from_globus_dataset_path(dataset), type: "button"
+							.idb-grid-col-9
+								%p After a Globus transfer finishes, import the files into this dataset. Existing filenames are skipped; repeat after each transfer to import new files.
+
 			- else
 				%p Advanced upload options are available for draft datasets you can edit.

@@ -20,8 +20,11 @@
             %tr
               %td
                 = form_with model: [@dataset, datafile], local: true, class: "idb-inline-form" do |df|
-                  = df.text_field :binary_name, value: datafile.binary_name.presence || datafile.web_id
-                  = df.submit "Save", class: "btn btn-sm btn-primary"
+                  .idb-metadata-grid
+                    .idb-grid-col-9
+                      = df.text_field :binary_name, value: datafile.binary_name.presence || datafile.web_id
+                    .idb-grid-col-3
+                      = semantic_action_button action: :save, type: "submit"
               %td
                 - if datafile.binary.attached?
                   %span.badge.badge-success Attached
@@ -34,8 +37,8 @@
               %td.text-nowrap
                 = datafile.web_id
               %td
-                = link_to "Preview", view_dataset_datafile_path(@dataset, datafile), class: "btn btn-secondary btn-sm"
-                = link_to "Download", download_dataset_datafile_path(@dataset, datafile), class: "btn btn-primary btn-sm"
+                = semantic_action_button action: :preview, url: view_dataset_datafile_path(@dataset, datafile), type: "button"
+                = semantic_action_button action: :download, url: download_dataset_datafile_path(@dataset, datafile), type: "button"
 
     - else
       %p No files in this dataset.

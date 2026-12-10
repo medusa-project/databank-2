@@ -2,10 +2,16 @@
   cloud_import_name_value: name, cloud_import_base_value: "/datasets/#{dataset.key}/cloud/#{provider}" },
   aria: { label: "#{name} import" }}
   .idb-metadata-grid
-    .idb-grid-col-5
-      %button.idb-button-primary{type: "button", disabled: true, data: { cloud_import_target: "start", action: "cloud-import#authorize" }}
+    .idb-grid-col-3
+      %button.idb-button-primary.idb-button-with-icon{type: "button", disabled: true, data: { cloud_import_target: "start", action: "cloud-import#authorize" }}
+        - if provider == "google_drive"
+          %i.idb-button-icon.fa-brands.fa-google-drive{aria: { hidden: "true" }}
+        - elsif provider == "box"
+          %i.idb-button-icon.fa-solid.fa-box-open{aria: { hidden: "true" }}
+        - else
+          %i.idb-button-icon.fa-solid.fa-cloud{aria: { hidden: "true" }}
         = "Import from #{name}"
-    .idb-grid-col-7
+    .idb-grid-col-9
       %p
         Curator pilot: authorize your account, select one ordinary file, and confirm the independent copy.
         Maximum size is 150 GB. Existing filenames cannot be overwritten.
