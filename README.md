@@ -95,9 +95,9 @@ Developer-facing integration configuration and operational details are documente
 - [Shibboleth integration](docs/shibboleth-integration.md)
 - [Illinois Experts integration](docs/illinois-experts-integration.md)
 - [DataCite integration](docs/datacite-integration.md)
+  - [External delivery audit](docs/external-delivery-audit.md)
 - [Medusa integration](docs/medusa-integration.md)
 - [Ingest events integration](docs/ingest-events-integration.md)
-- [External delivery audit](docs/external-delivery-audit.md)
 - [Globus integration](docs/globus-integration.md)
 - [Google Drive and Box imports](docs/cloud-imports-integration.md)
 - [Archive extractor integration](docs/archive-extractor-integration.md)
@@ -114,7 +114,6 @@ Migration runbooks, import/export commands, and binary storage migration notes a
 Testing and coverage guidance is documented in:
 
 - [Testing and coverage](docs/testing-and-coverage.md)
-
 
 ## Pre-Push Checklist
 

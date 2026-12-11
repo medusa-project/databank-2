@@ -1,5 +1,7 @@
 # Illinois Data Bank external delivery audit and replay
 
+# Part of integration with Medusa Collection Registry
+
 Illinois Data Bank tracks external integration deliveries in `external_delivery_attempts` and supports operational replay through dataset and admin endpoints.
 
 This document covers audit data model semantics, replay behavior, and admin operations.
