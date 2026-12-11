@@ -1,7 +1,8 @@
-- if Rails.env.development? || Rails.env.test?
+- if can?(:manage, :all) || Rails.env.development? || Rails.env.test?
   = form_with url: role_switch_path, method: :post, local: true, class: "welcome-role-switch-form" do |f|
     %label{for: "welcome-role-switch", class: "sr-only"} Change role
-    = f.select :role, options_for_select(["depositor", "curator", "admin"], current_user.role), id: "welcome-role-switch", class: "welcome-role-switch-select"
-    = f.submit "Switch role", class: "idb-button-secondary"
-- else
-  %p Role switching is available only in development and test environments.
+    = f.select :role, options_for_select(["depositor", "curator", "admin", "guest", "no_deposit"], current_user.role), id: "welcome-role-switch", class: "welcome-role-switch-select"
+    = button_tag type: "submit", class: "idb-button-primary idb-button-with-icon" do
+      %i.idb-button-icon.fa-solid.fa-user-gear{aria: { hidden: "true" }}
+      Switch role
+

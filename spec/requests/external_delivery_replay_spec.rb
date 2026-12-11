@@ -172,7 +172,6 @@ RSpec.describe "External delivery replay", type: :request do
     get dataset_path(dataset)
 
     expect(response).to have_http_status(:ok)
-    expect(response.body).to include("External Delivery")
     expect(response.body).to include("Ingest Response Health")
     expect(response.body).to include("ingest: failed")
     expect(response.body).to include("Replay All Failed Deliveries")

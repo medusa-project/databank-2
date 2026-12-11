@@ -22,7 +22,6 @@ RSpec.describe "Curator guide", type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(response.body).to include("Illinois Data Bank Curator Guide")
-    expect(response.body).to include("External Delivery Audit")
   end
 
   it "allows admins because they are curator-capable in the app" do

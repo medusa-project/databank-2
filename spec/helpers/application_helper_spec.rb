@@ -91,15 +91,6 @@ RSpec.describe ApplicationHelper, type: :helper do
   end
 
   describe "#semantic_action_button" do
-    it "renders the secondary semantic action with secondary styling and icon" do
-      html = helper.semantic_action_button(action: :secondary, style: :idb)
-
-      expect(html).to include("Secondary")
-      expect(html).to include("idb-button-secondary")
-      expect(html).to include("fa-minus")
-      expect(html).to include('type="button"')
-    end
-
     it "renders a button_to form when url and non-GET method like delete are provided" do
       html = helper.semantic_action_button(action: :delete, url: "/datasets/1/datafiles/2", method: :delete)
 

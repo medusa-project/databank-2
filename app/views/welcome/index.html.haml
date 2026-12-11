@@ -64,11 +64,11 @@
         %p
           = link_to "See all researcher spotlights", researcher_spotlights_path, class: "idb-button-default welcome-spotlight-all"
 
-  - if logged_in? && (current_user.admin? || current_user.curator?)
+  - if logged_in? && (current_user.admin? || current_user.curator? || Rails.env.development? || Rails.env.test?)
     .welcome-staff-row
       .welcome-staff-controls
         - if current_user.admin?
           = semantic_action_button(action: :admin_tools, label: "Curator and Admin Tools", url: admin_path, icon_position: :right, style: :legacy)
-        - elsif current_user.curator?
+        - elsif current_user.curator? || Rails.env.development? || Rails.env.test?
           = render "role_switch_form"
         = semantic_action_button(action: :metrics, label: "Curator Metrics", url: curator_metrics_path, icon_position: :right, style: :legacy)

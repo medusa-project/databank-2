@@ -65,7 +65,7 @@ RSpec.describe "External delivery attempts index", type: :request do
     }
 
     expect(response).to have_http_status(:ok)
-    expect(response.body).to include("External Delivery Audit")
+    expect(response.body).to include("Medusa Integration Report")
     expect(response.body).to include(dataset_one.key)
     expect(response.body).to include("ingest")
     expect(response.body).to include("failed")
@@ -90,7 +90,7 @@ RSpec.describe "External delivery attempts index", type: :request do
     get admin_external_delivery_attempts_path
 
     expect(response).to have_http_status(:ok)
-    expect(response.body).to include("External Delivery Audit")
+    expect(response.body).to include("Medusa Integration Report")
     expect(response.body).to include(dataset_one.key)
     expect(response.body).to include("Curator visible")
   end
