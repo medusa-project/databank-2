@@ -49,7 +49,8 @@ RSpec.describe "Dataset show actions", type: :request do
       expect(controls.css("a").map { |link| [ link.text, link["href"] ] }).to eq([
         [ "Suppression Controls", suppression_controls_dataset_path(dataset) ],
         [ "Version Controls", version_controls_dataset_path(dataset) ],
-        [ "Curator Notes", dataset_notes_path(dataset) ]
+        [ "Curator Notes", dataset_notes_path(dataset) ],
+        [ "Medusa Integration", medusa_integration_dataset_path(dataset) ]
       ])
     end
   end

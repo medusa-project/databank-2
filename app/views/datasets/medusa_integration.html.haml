@@ -1,0 +1,122 @@
+- content_for :title, "Medusa Integration"
+
+%ilw-content.dataset-show-page
+  .dataset-show-summary
+    .dataset-show-titlebar
+      %p.dataset-show-key= @dataset.key
+      .dataset-show-actions
+        = link_to "Back to Dataset", dataset_path(@dataset), class: "idb-button-primary"
+
+  .dataset-show-grid
+    %section.dataset-show-panel{aria: { label: "Medusa preservation summary" }}
+      %h2.dataset-show-section-title Medusa Preservation Summary
+      %dl.dataset-show-metadata
+        %dt Dataset
+        %dd= "#{@dataset.title} (#{@dataset.key})"
+        %dt Publication State
+        %dd= semantic_status_badge(status: @dataset.publication_state.to_s, sr_label: "Publication state #{@dataset.publication_state}")
+        %dt Preservation State
+        %dd= @dataset_preserved ? semantic_status_badge(status: "preserved", sr_label: "Preserved in Medusa") : semantic_status_badge(status: "not preserved", sr_label: "Not fully preserved in Medusa")
+        %dt Files Awaiting Medusa Ingest
+        %dd= @missing_medusa_files.count
+        - if @dataset.medusa_dataset_dir.present?
+          %dt Medusa Dataset Directory
+          %dd= @dataset.medusa_dataset_dir
+
+      - if @missing_medusa_files.any?
+        %h3 Awaiting Medusa Ingest
+        %ul.dataset-show-list
+          - @missing_medusa_files.each do |datafile|
+            %li= datafile.binary_name.presence || datafile.web_id
+
+      - if @dataset.published? && @missing_medusa_files.any?
+        = button_to "Send Missing Files to Medusa", send_missing_to_medusa_dataset_path(@dataset), method: :post, class: "idb-button-primary"
+      - elsif @dataset.published?
+        %p No files are awaiting Medusa ingest.
+      - else
+        %p Publishing is required before Medusa ingest can be sent.
+
+    %section.dataset-show-panel{aria: { label: "Medusa delivery actions" }}
+      %h2.dataset-show-section-title Delivery Actions
+      - if @failed_delivery_counts.any?
+        %p
+          Failed attempts:
+          = @failed_delivery_counts.map { |integration, count| "#{integration}: #{count}" }.join("; ")
+        .dataset-show-actions
+          = button_to "Replay All Failed Deliveries", replay_failed_deliveries_dataset_path(@dataset), method: :post, class: "idb-button-primary"
+          = button_to "Force Replay All Failed Deliveries", replay_failed_deliveries_dataset_path(@dataset), method: :post, params: { force_replay: true }, class: "idb-button-secondary", form: { data: { turbo_confirm: "Force replay even when an ingest response was already marked succeeded?" } }
+          - @failed_delivery_counts.each_key do |integration|
+            = button_to "Replay #{integration} Failures", replay_failed_deliveries_dataset_path(@dataset), method: :post, params: { integration: integration }, class: "idb-button-primary"
+            - if integration == "ingest"
+              = button_to "Force Replay ingest Failures", replay_failed_deliveries_dataset_path(@dataset), method: :post, params: { integration: "ingest", force_replay: true }, class: "idb-button-secondary", form: { data: { turbo_confirm: "Force replay acknowledged ingest attempts?" } }
+      - else
+        %p No failed delivery attempts are recorded.
+
+      %p= link_to "Open the global Medusa integration report", admin_external_delivery_attempts_path(dataset_key: @dataset.key), class: "idb-link"
+
+    %section.dataset-show-panel{aria: { label: "Medusa delivery attempt history" }}
+      %h2.dataset-show-section-title Delivery Attempt History
+      - if @delivery_attempts.any?
+        .dataset-show-table-wrap
+          %table.dataset-show-table
+            %caption.sr-only Medusa and Globus delivery attempt history
+            %thead
+              %tr
+                %th{scope: "col"} Time
+                %th{scope: "col"} Integration
+                %th{scope: "col"} Event
+                %th{scope: "col"} Status
+                %th{scope: "col"} Response Status
+                %th{scope: "col"} Response Time
+                %th{scope: "col"} UUID
+                %th{scope: "col"} Attempt
+                %th{scope: "col"} Correlation Key
+                %th{scope: "col"} Staging / Target
+                %th{scope: "col"} Error
+            %tbody
+              - @delivery_attempts.each do |attempt|
+                %tr
+                  %td= attempt.created_at.utc.iso8601
+                  %td= attempt.integration
+                  %td= attempt.event_name
+                  %td= semantic_status_badge(status: attempt.status, sr_label: "Delivery status #{attempt.status}")
+                  %td
+                    - if attempt.response_status.present?
+                      = semantic_status_badge(status: attempt.response_status, sr_label: "Response status #{attempt.response_status}")
+                    - else
+                      = semantic_badge(kind: :neutral, label: "-", icon: nil)
+                  %td= attempt.response_received_at&.utc&.iso8601 || "-"
+                  %td= attempt.response_uuid.presence || "-"
+                  %td= attempt.attempt
+                  %td= attempt.correlation_key.presence || "-"
+                  %td
+                    = attempt.response_staging_key.presence || attempt.details["staging_key"] || "-"
+                    %br/
+                    = attempt.response_target_key.presence || attempt.details["target_key"] || "-"
+                  %td= attempt.error_message.presence || "-"
+      - else
+        %p No external delivery attempts are recorded for this dataset.
+
+    %section.dataset-show-panel{aria: { label: "Unresolved orphaned ingest responses" }}
+      %h2.dataset-show-section-title Unresolved Orphaned Ingest Responses
+      - if @orphaned_ingest_responses.any?
+        .dataset-show-table-wrap
+          %table.dataset-show-table
+            %caption.sr-only Unresolved orphaned ingest response history
+            %thead
+              %tr
+                %th{scope: "col"} Received
+                %th{scope: "col"} Status
+                %th{scope: "col"} Correlation Key
+                %th{scope: "col"} Error
+                %th{scope: "col"} Action
+            %tbody
+              - @orphaned_ingest_responses.each do |event|
+                %tr
+                  %td= event.received_at.utc.iso8601
+                  %td= semantic_status_badge(status: event.status, sr_label: "Ingest response status #{event.status}")
+                  %td= event.correlation_key.presence || "-"
+                  %td= event.error_message.presence || "-"
+                  %td= button_to "Acknowledge", acknowledge_admin_ingest_response_event_path(event), method: :post, class: "idb-button-secondary"
+      - else
+        %p No unresolved orphaned ingest responses are recorded for this dataset.

@@ -7,11 +7,14 @@ export default class extends Controller {
 
   connect() {
     document.addEventListener("turbo:load", this.resetMenu);
+    this.boundSyncHeaderMode = this.syncHeaderMode;
+    window.addEventListener("resize", this.boundSyncHeaderMode);
     this.watchHeaderState();
   }
 
   disconnect() {
     document.removeEventListener("turbo:load", this.resetMenu);
+    window.removeEventListener("resize", this.boundSyncHeaderMode);
     if (this.headerObserver) {
       this.headerObserver.disconnect();
       this.headerObserver = null;
@@ -24,12 +27,13 @@ export default class extends Controller {
       return;
     }
 
-    // Keep desktop navigation expanded; only reset the mobile drawer state.
+    // Keep the desktop header expanded and the mobile header compact.
     if (!window.matchMedia(this.constructor.MOBILE_BREAKPOINT).matches) {
       this.enforceDesktopHeader(header);
       return;
     }
 
+    header.setAttribute("compact", "");
     if (typeof header.closeMenu === "function") {
       header.closeMenu();
       return;
@@ -46,16 +50,14 @@ export default class extends Controller {
       return;
     }
 
-    this.enforceDesktopHeader(header);
+    this.syncHeaderMode();
 
     if (this.headerObserver) {
       this.headerObserver.disconnect();
     }
 
     this.headerObserver = new MutationObserver(() => {
-      if (!window.matchMedia(this.constructor.MOBILE_BREAKPOINT).matches) {
-        this.enforceDesktopHeader(header);
-      }
+      this.syncHeaderMode();
     });
 
     this.headerObserver.observe(header, {
@@ -63,6 +65,22 @@ export default class extends Controller {
       attributeFilter: ["compact", "menu"],
     });
   }
+
+  syncHeaderMode = () => {
+    const header = document.querySelector("ilw-header, il-header");
+    if (!header) {
+      return;
+    }
+
+    if (window.matchMedia(this.constructor.MOBILE_BREAKPOINT).matches) {
+      header.setAttribute("compact", "");
+      header.removeAttribute("menu");
+      header.removeAttribute("expanded");
+      return;
+    }
+
+    this.enforceDesktopHeader(header);
+  };
 
   enforceDesktopHeader(header) {
     // Header components sometimes keep mobile/drawer state during navigation.

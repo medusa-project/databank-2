@@ -125,7 +125,7 @@ export default class extends Controller {
           this.completeProgressUI(data.message || "Upload completed!");
           this.showSuccess(data.message);
           this.resetFileInput();
-          setTimeout(() => location.reload(), 1500);
+          this.refreshFileSection(datasetKey);
           return;
         }
       }
@@ -156,6 +156,52 @@ export default class extends Controller {
     };
 
     xhr.send(formData);
+  }
+
+  async refreshFileSection(datasetKey) {
+    try {
+      const response = await fetch(`/datasets/${datasetKey}/edit`, {
+        headers: { Accept: "text/html" },
+        credentials: "same-origin",
+      });
+
+      if (!response.ok) {
+        throw new Error(`Unable to refresh files (${response.status})`);
+      }
+
+      const documentText = await response.text();
+      const parsedDocument = new DOMParser().parseFromString(
+        documentText,
+        "text/html",
+      );
+      const currentSection = document.querySelector("#dataset-files");
+      const refreshedSection = parsedDocument.querySelector("#dataset-files");
+
+      if (!currentSection || !refreshedSection) {
+        throw new Error("Unable to find the refreshed file section");
+      }
+
+      currentSection.replaceWith(refreshedSection);
+
+      document
+        .querySelectorAll('form[id^="datafile-delete-"]')
+        .forEach((form) => form.remove());
+
+      parsedDocument
+        .querySelectorAll('form[id^="datafile-delete-"]')
+        .forEach((form) =>
+          document.body.appendChild(document.importNode(form, true)),
+        );
+
+      if (this.hasCancelButtonTarget) {
+        this.cancelButtonTarget.disabled = true;
+      }
+    } catch (error) {
+      console.error(error);
+      this.showError(
+        "Files uploaded, but the file list could not be refreshed.",
+      );
+    }
   }
 
   startProgressUI(fileCount, totalBytes) {

@@ -257,6 +257,37 @@ header {
 	}
 }
 
+@media (max-width: 929px) {
+	body,
+	header,
+	il-header,
+	il-header-nav,
+	ilw-page,
+	ilw-content,
+	main {
+		width: 100% !important;
+		max-width: 100% !important;
+		min-width: 0 !important;
+		box-sizing: border-box;
+	}
+
+	il-header {
+		grid-template-columns: minmax(0, 1fr) !important;
+		grid-template-areas:
+			"eyebrow"
+			"primary_unit"
+			"site_name"
+			"nav" !important;
+	}
+
+	il-header-nav,
+	il-header-nav ul,
+	il-header-nav li {
+		max-width: 100% !important;
+		box-sizing: border-box;
+	}
+}
+
 @media (min-width: 1200px) {
 	il-header {
 		grid-template-columns: 30px 435px auto auto 355px 30px !important;

@@ -45,6 +45,7 @@ Rails.application.routes.draw do
       get :download_bibtex
       get :download_plaintext_citation
       get :confirm_review
+      get :medusa_integration
       post :suppression_action
       get :suppress_changelog
       get :unsuppress_changelog
@@ -73,6 +74,7 @@ Rails.application.routes.draw do
       post "reject_version_request/:version_request_id", action: :reject_version_request, as: :reject_version_request
       post :publish
       post :replay_failed_deliveries
+      post :send_missing_to_medusa
     end
     resources :datafiles, param: :web_id, except: %i[new show] do
       member {

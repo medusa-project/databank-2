@@ -219,6 +219,8 @@ RSpec.describe Metric, type: :model do
     end
 
     it "writes the dataset TSV with exact columns, aggregates, and non-version relationship count" do
+      allow(Dataset).to receive(:publicly_readable_now).and_return(Dataset.where(id: published_dataset.id))
+
       described_class.write_datasets_tsv
 
       rows = CSV.read(METRICS_CONFIG[:datasets_tsv][:relative_path], col_sep: "\t", quote_char: nil)
