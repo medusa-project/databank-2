@@ -292,7 +292,7 @@ class Dataset < ApplicationRecord
   def medusa_url
     return nil unless medusa_dataset_dir.present?
 
-    "#{IDB_CONFIG.dig(:medusa, :datasets_url_base)}/#{medusa_dataset_dir}"
+    "#{IDB_CONFIG.dig(:medusa, :datasets_url_base)}#{medusa_dataset_dir}"
   end
 
   def citation_export_filename(extension)
