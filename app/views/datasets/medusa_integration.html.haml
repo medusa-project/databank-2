@@ -4,10 +4,8 @@
 %ilw-content.dataset-show-page
   .dataset-show-summary
     .dataset-show-titlebar
-      %p.dataset-show-key= @dataset.key
       .dataset-show-actions
-        = link_to "Back to Dataset", dataset_path(@dataset), class: "idb-button-primary"
-        = link_to "View datasets collection in Medusa", "#{medusa_datasets_url}"
+        = link_to "View datasets collection in Medusa", "#{medusa_datasets_url}", class: "idb-button-primary"
 
   .dataset-show-grid
     %section.dataset-show-panel{aria: { label: "Medusa preservation summary" }}
