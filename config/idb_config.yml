@@ -35,6 +35,17 @@ default: &default
     responses_enabled: <%= ENV.fetch("ENABLE_INGEST_RESPONSES", "false") %>
     responses_queue: <%= ENV.fetch("INGEST_RESPONSES_QUEUE", "medusa_to_databank") %>
     response_batch_size: <%= ENV.fetch("INGEST_RESPONSE_BATCH_SIZE", "50") %>
+  medusa:
+    outgoing_queue: <%= Rails.application.credentials.dig(:medusa, :outgoing_queue) || ENV.fetch("MEDUSA_OUTGOING_QUEUE", "") %>
+    incoming_queue: <%= Rails.application.credentials.dig(:medusa, :incoming_queue) || ENV.fetch("MEDUSA_INCOMING_QUEUE", "") %>
+    file_group_url: <%= Rails.application.credentials.dig(:medusa, :file_group_url) || ENV.fetch("MEDUSA_FILE_GROUP_URL", "") %>
+    datasets_url_base: <%= Rails.application.credentials.dig(:medusa, :datasets_url_base) || ENV.fetch("MEDUSA_DATASETS_URL_BASE", "") %>
+  medusa_info:
+    ssl: <%= Rails.application.credentials.dig(:medusa_info, :ssl) || ENV.fetch("MEDUSA_INFO_SSL", "false") %>
+    host: <%= Rails.application.credentials.dig(:medusa_info, :host) || ENV.fetch("MEDUSA_INFO_HOST", "") %>
+    port: <%= Rails.application.credentials.dig(:medusa_info, :port) || ENV.fetch("MEDUSA_INFO_PORT", "") %>
+    user: <%= Rails.application.credentials.dig(:medusa_info, :user) || ENV.fetch("MEDUSA_INFO_USER", "") %>
+    password: <%= Rails.application.credentials.dig(:medusa_info, :password) || ENV.fetch("MEDUSA_INFO_PASSWORD", "") %>
   extractor:
     enabled: <%= ENV.fetch("ENABLE_ARCHIVE_EXTRACTOR", "false") %>
     use_mocks: <%= ENV.fetch("ARCHIVE_EXTRACTOR_USE_MOCKS", "false") %>
