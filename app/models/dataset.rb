@@ -292,8 +292,7 @@ class Dataset < ApplicationRecord
   def medusa_url
     return nil unless medusa_dataset_dir.present?
 
-    datasets_url_base = Rails.application.credentials.dig(:medusa, :file_group_url) || ENV.fetch("MEDUSA_FILE_GROUP_URL", "")
-    "#{datasets_url_base}/#{medusa_dataset_dir}"
+    "#{IDB_CONFIG.dig(:medusa, :datasets_url_base)}/#{medusa_dataset_dir}"
   end
 
   def citation_export_filename(extension)
