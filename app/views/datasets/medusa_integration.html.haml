@@ -21,9 +21,9 @@
         %dd= @dataset_preserved ? semantic_status_badge(status: "preserved", sr_label: "Preserved in Medusa") : semantic_status_badge(status: "not preserved", sr_label: "Not fully preserved in Medusa")
         %dt Files Awaiting Medusa Ingest
         %dd= @missing_medusa_files.count
-        - if @dataset.medusa_dir.present?
+        - if @dataset.medusa_dataset_dir.present?
           %dt Medusa Dataset Directory
-          %dd= link_to medusa_url, medusa_url
+          %dd= link_to @dataset.medusa_url, @dataset.medusa_url
 
       - if @missing_medusa_files.any?
         %h3 Awaiting Medusa Ingest
