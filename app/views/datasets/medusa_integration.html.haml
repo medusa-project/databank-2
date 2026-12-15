@@ -5,7 +5,7 @@
   .dataset-show-summary
     .dataset-show-titlebar
       .dataset-show-actions
-        = link_to "View datasets collection in Medusa", "#{medusa_datasets_url}", class: "idb-button-primary"
+        = link_to "View datasets collection in Medusa", IDB_CONFIG.dig(:medusa, :file_group_url), class: "idb-button-primary"
 
   .dataset-show-grid
     %section.dataset-show-panel{aria: { label: "Medusa preservation summary" }}
