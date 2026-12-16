@@ -5,17 +5,13 @@ export default class extends Controller {
   static values = { url: String };
 
   updateTotal() {
-    const checkboxes = document.querySelectorAll(
+    const checkboxes = this.element.querySelectorAll(
       'input[name="selected_files[]"]:checked',
     );
-    const button = document.getElementById("request-download-button");
+    const button = this.element.querySelector("#request-download-button");
     button.disabled = checkboxes.length === 0;
 
-    // Update button text with count
-    const allCheckboxes = document.querySelectorAll(
-      'input[name="selected_files[]"]',
-    );
-    const countSpan = document.getElementById("custom-download-count");
+    const countSpan = this.element.querySelector("#custom-download-count");
     if (countSpan) {
       countSpan.textContent = `(${checkboxes.length})`;
     }
@@ -23,7 +19,7 @@ export default class extends Controller {
 
   toggleSelectAll(event) {
     const isChecked = event.target.checked;
-    const checkboxes = document.querySelectorAll(
+    const checkboxes = this.element.querySelectorAll(
       'input[name="selected_files[]"]',
     );
 
@@ -35,7 +31,7 @@ export default class extends Controller {
   }
 
   requestDownload() {
-    const checkboxes = document.querySelectorAll(
+    const checkboxes = this.element.querySelectorAll(
       'input[name="selected_files[]"]:checked',
     );
     const webIds = Array.from(checkboxes)
@@ -53,7 +49,7 @@ export default class extends Controller {
       return;
     }
 
-    const button = document.getElementById("request-download-button");
+    const button = this.element.querySelector("#request-download-button");
     button.disabled = true;
     const buttonLabel = button.querySelector("#custom-download-label");
     if (buttonLabel) buttonLabel.textContent = "Generating download link...";
@@ -90,9 +86,9 @@ export default class extends Controller {
   }
 
   showDownloadLink(url, totalSize) {
-    const linkResult = document.getElementById("download-link-result");
-    const fileSize = document.getElementById("download-file-size");
-    const modal = document.getElementById("download-link-modal");
+    const linkResult = this.element.querySelector("#download-link-result");
+    const fileSize = this.element.querySelector("#download-file-size");
+    const modal = this.element.querySelector("#download-link-modal");
 
     if (linkResult) {
       linkResult.innerHTML = `<a href="${url}" target="_blank" rel="noopener">Click here to download your zip file</a>`;

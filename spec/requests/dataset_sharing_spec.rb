@@ -234,8 +234,9 @@ RSpec.describe "Private dataset sharing", type: :request do
     get dataset_path(dataset), params: { code: code }
     expect(response).to have_http_status(:ok)
     document = Nokogiri::HTML(response.body)
-    form = document.at_css("#custom-download-form")
-    expect(form["data-custom-downloader-url-value"]).to eq(download_link_dataset_path(dataset, code: code))
+    files_section = document.at_css('section[aria-label="Files"]')
+    expect(files_section["data-controller"]).to include("custom-downloader")
+    expect(files_section["data-custom-downloader-url-value"]).to eq(download_link_dataset_path(dataset, code: code))
 
     get download_link_dataset_path(dataset), params: { code: code, web_ids: files.map(&:web_id).join("~") }
     expect(response).to have_http_status(:ok)

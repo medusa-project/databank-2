@@ -38,6 +38,8 @@ RSpec.describe "Dataset file visibility", type: :request do
     expect(button.at_css(".idb-button-icon.fa-download[aria-hidden='true']")).to be_present
     expect(button.at_css("#custom-download-label").text).to eq("Get Custom Zip and Download Link for Selected")
     expect(button.at_css("#custom-download-count[aria-live='polite']").text).to eq("(0)")
+    expect(files_section["data-controller"]).to include("custom-downloader")
+    expect(files_section.css('input[name="selected_files[]"][data-action="custom-downloader#updateTotal"]').size).to eq(2)
   end
 
   [ Dataset::HOLD_TEMP_FILE, Dataset::HOLD_PERM_FILE ].each do |hold|
