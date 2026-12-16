@@ -26,9 +26,8 @@
                   %input#checkAllFiles{type: "checkbox", data: {action: "custom-downloader#toggleSelectAll"}, aria: {label: "Select all files"}}
                   %span Select all
               .dataset-files-controls-center
-                %button.idb-button-primary{type: "button", data: {action: "custom-downloader#requestDownload"}, id: "request-download-button", disabled: true, aria: {label: "Create a custom zip file with selected files from this dataset"}}
-                  %span Get Custom Zip and Download Link for Selected
-                  %span#custom-download-count (0)
+                - custom_download_label = safe_join([tag.span("Get Custom Zip and Download Link for Selected", id: "custom-download-label"), tag.span("(0)", id: "custom-download-count", aria: { live: "polite" })], " ")
+                = semantic_action_button(action: :download, label: custom_download_label, style: :idb, type: "button", id: "request-download-button", disabled: true, aria: { label: "Create a custom zip file with selected files from this dataset" }, data: { action: "custom-downloader#requestDownload" })
 
         #download-link-modal{role: "dialog", aria: {labelledby: "download-link-modal-title", hidden: "true"}}
           .modal-content
