@@ -9,7 +9,18 @@ module Doi
       return true if @dataset.identifier.blank?
       return true unless datacite_enabled?
 
-      datacite_client.hide_doi!(doi: @dataset.identifier)
+      state = datacite_client.doi_state!(doi: @dataset.identifier)
+      raise "DOI not found at DataCite" unless state
+
+      datacite_client.update_doi!(
+        dataset: @dataset,
+        doi: @dataset.identifier,
+        dataset_url: dataset_url,
+        event: nil
+      )
+      if @dataset.hold_state_mode == Dataset::HOLD_PERM_METADATA && state == "findable"
+        datacite_client.hide_doi!(doi: @dataset.identifier)
+      end
       true
     rescue StandardError => e
       @logger.warn("Doi::SuppressionService suppress_metadata failed for #{@dataset.key}: #{e.class}: #{e.message}")
@@ -20,11 +31,14 @@ module Doi
       return true if @dataset.identifier.blank?
       return true unless datacite_enabled?
 
+      state = datacite_client.doi_state!(doi: @dataset.identifier)
+      raise "DOI not found at DataCite" unless state
+
       datacite_client.update_doi!(
         dataset: @dataset,
         doi: @dataset.identifier,
         dataset_url: dataset_url,
-        event: "publish"
+        event: state == "findable" ? nil : "publish"
       )
       true
     rescue StandardError => e

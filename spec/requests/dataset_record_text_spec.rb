@@ -22,10 +22,8 @@ RSpec.describe "Dataset record text", type: :request do
 
     get record_text_dataset_path(dataset)
 
-    expect(response).to have_http_status(:ok)
-    expect(response.body).to include("DOI:")
-    expect(response.body).to include("10.5555/IDB-RECORDTEXT")
-    expect(response.body).to include("analysis.csv")
+    expect(response).to have_http_status(:found)
+    expect(response).to redirect_to(root_path)
   end
 
   it "requires sign in for non-public draft dataset" do
@@ -33,6 +31,6 @@ RSpec.describe "Dataset record text", type: :request do
 
     get record_text_dataset_path(dataset)
 
-    expect(response).to redirect_to(login_path)
+    expect(response).to redirect_to(root_path)
   end
 end

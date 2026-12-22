@@ -4,9 +4,66 @@ class DatasetsController < ApplicationController
   include DatasetsController::Publishable
   include DatasetsController::Holdable
 
-  skip_before_action :authenticate_user!, only: %i[index pre_deposit show download_endnote_xml download_ris download_bibtex download_plaintext_citation record_text download_metrics download_link open_in_granite open_in_globus]
+  skip_before_action :authenticate_user!, only: %i[
+    index
+    pre_deposit
+    show
+    download_endnote_xml
+    download_ris
+    download_bibtex
+    download_plaintext_citation
+    record_text
+    download_metrics
+    download_link
+    open_in_granite
+    open_in_globus
+  ]
 
-  before_action :set_dataset, only: %i[show download_endnote_xml download_ris download_bibtex download_plaintext_citation record_text download_metrics download_link open_in_granite open_in_globus import_from_globus confirm_review request_review edit update publish replay_failed_deliveries create_version copy_version_files pre_version version_controls suppression_controls suppression_action suppress_changelog unsuppress_changelog temporarily_suppress_files temporarily_suppress_metadata unsuppress permanently_suppress_files permanently_suppress_metadata suppress_review unsuppress_review draft_to_version version_to_draft submit_version_request version_acknowledge approve_version_request reject_version_request get_current_token get_new_token share remove_sharing_link]
+  before_action :set_dataset, only: %i[
+    approve_version_request
+    confirm_review
+    copy_version_files
+    create_version
+    draft_to_version
+    download_bibtex
+    download_endnote_xml
+    download_link
+    download_metrics
+    download_plaintext_citation
+    download_ris
+    edit
+    get_current_token
+    get_new_token
+    import_from_globus
+    medusa_integration
+    send_missing_to_medusa
+    open_in_globus
+    open_in_granite
+    permanently_suppress_files
+    permanently_suppress_metadata
+    pre_version
+    publish
+    replay_failed_deliveries
+    reject_version_request
+    remove_sharing_link
+    request_review
+    share
+    show
+    submit_version_request
+    suppression_action
+    suppression_controls
+    suppress_changelog
+    suppress_review
+    temporarily_suppress_files
+    temporarily_suppress_metadata
+    unsuppress
+    unsuppress_changelog
+    unsuppress_review
+    update
+    version_acknowledge
+    version_controls
+    version_to_draft
+  ]
 
   def share
     authorize! :update, @dataset
@@ -94,9 +151,6 @@ class DatasetsController < ApplicationController
     authorize! :read, @dataset
     @version_group = DatasetVersionGroup.new(@dataset)
     @version_request_history = @dataset.version_requests.order(requested_at: :desc) if logged_in? && can?(:update, @dataset)
-    @latest_delivery_attempts = latest_delivery_attempts
-    @failed_delivery_counts = failed_delivery_counts
-    @ingest_health_summary = Ingest::HealthSummary.new(dataset: @dataset, latest_attempt: @latest_delivery_attempts["ingest"]).call
 
     # File download availability
     @dataset_preserved = @dataset.fileset_preserved?
@@ -279,6 +333,8 @@ class DatasetsController < ApplicationController
 
   def update
     authorize! :update, @dataset
+    previous_embargo = @dataset.embargo
+    previous_release_date = @dataset.release_date
     requested_org_mode = if dataset_params.key?(:org_creators)
       ActiveModel::Type::Boolean.new.cast(dataset_params[:org_creators])
     else
@@ -290,6 +346,18 @@ class DatasetsController < ApplicationController
         @dataset.update!(dataset_params)
         @dataset.prune_creators_for_mode!(org_mode: requested_org_mode)
       end
+      if @dataset.embargo != previous_embargo || @dataset.release_date != previous_release_date
+        Doi::ReleaseMetadataEmbargoJob.schedule_for(dataset: @dataset)
+      end
+      if @dataset.published? && @dataset.identifier.present? && !@dataset.hold_blocks_public_metadata?
+        begin
+          Doi::IdentifierService.new(@dataset).mint_for_publish!(require_success: true)
+        rescue StandardError => e
+          Rails.logger.warn("DataCite update failed for #{@dataset.key}: #{e.class}: #{e.message}")
+          redirect_to dataset_path(@dataset), alert: "Dataset updated in IDB, but DataCite was not updated."
+          return
+        end
+      end
       if params[:save_and_exit].present?
         redirect_to datasets_path, notice: "Dataset updated and saved."
       else
@@ -297,6 +365,38 @@ class DatasetsController < ApplicationController
       end
     rescue ActiveRecord::RecordInvalid
       render :edit, status: :unprocessable_entity
+    end
+  end
+
+  def medusa_integration
+    authorize! :manage, @dataset
+
+    @delivery_attempts = ExternalDeliveryAttempt
+      .where(dataset: @dataset)
+      .order(created_at: :desc)
+
+    @failed_delivery_counts = failed_delivery_counts
+    @orphaned_ingest_responses = orphaned_ingest_responses_for_dataset
+    @missing_medusa_files = @dataset.datafiles
+      .where.not(storage_root: "medusa")
+      .or(@dataset.datafiles.where(storage_root: nil))
+      .order(:binary_name)
+    @dataset_preserved = @dataset.fileset_preserved?
+  end
+
+  def send_missing_to_medusa
+    authorize! :manage, @dataset
+
+    unless @dataset.published?
+      redirect_to medusa_integration_dataset_path(@dataset), alert: "Medusa ingest can be sent only for published datasets."
+      return
+    end
+
+    if missing_medusa_files_available?
+      Ingest::PublishDatasetEventJob.perform_later(@dataset.id)
+      redirect_to medusa_integration_dataset_path(@dataset), notice: "Medusa ingest requests were queued for missing files."
+    else
+      redirect_to medusa_integration_dataset_path(@dataset), notice: "No files are awaiting Medusa ingest."
     end
   end
 
@@ -337,12 +437,12 @@ class DatasetsController < ApplicationController
     if replayed.positive?
       message = "Requeued #{replayed} failed external delivery attempt(s) for #{target_label}."
       message += " Blocked #{blocked} acknowledged ingest attempt(s)." if blocked.positive?
-      redirect_to dataset_path(@dataset), notice: message
+      redirect_to medusa_integration_dataset_path(@dataset), notice: message
     else
       if blocked.positive?
-        redirect_to dataset_path(@dataset), alert: "No failed external deliveries were replayed for #{target_label}; #{blocked} acknowledged ingest attempt(s) were blocked."
+        redirect_to medusa_integration_dataset_path(@dataset), alert: "No failed external deliveries were replayed for #{target_label}; #{blocked} acknowledged ingest attempt(s) were blocked."
       else
-        redirect_to dataset_path(@dataset), alert: "No failed external deliveries to replay for #{target_label}."
+        redirect_to medusa_integration_dataset_path(@dataset), alert: "No failed external deliveries to replay for #{target_label}."
       end
     end
   end
@@ -634,19 +734,28 @@ class DatasetsController < ApplicationController
 
   helper_method :index_query_params, :pagination_items
 
-  def latest_delivery_attempts
-    ExternalDeliveryAttempt
-      .where(dataset: @dataset, event_name: "dataset.published")
-      .order(created_at: :desc)
-      .group_by(&:integration)
-      .transform_values(&:first)
-  end
-
   def failed_delivery_counts
     ExternalDeliveryAttempt
       .where(dataset: @dataset, event_name: "dataset.published", status: :failed)
       .group(:integration)
       .count
+  end
+
+  def orphaned_ingest_responses_for_dataset
+    base = IngestResponseEvent.unresolved_orphaned
+    correlation_pattern = "dataset.published:#{@dataset.id}:%"
+
+    by_correlation = base.where("correlation_key LIKE ?", correlation_pattern)
+    by_payload_dataset_id = base.where("payload -> 'pass_through' ->> 'dataset_id' = ?", @dataset.id.to_s)
+
+    by_correlation.or(by_payload_dataset_id).order(received_at: :desc)
+  end
+
+  def missing_medusa_files_available?
+    @dataset.datafiles
+      .where.not(storage_root: "medusa")
+      .or(@dataset.datafiles.where(storage_root: nil))
+      .exists?
   end
 
   def replay_integration

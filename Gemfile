@@ -72,6 +72,7 @@ gem "msgpack", ">= 1.8.2"
 gem "crass", ">= 1.0.8"
 # HTTP client with digest auth support
 gem "curb", "~> 1.0"
+gem "signet", "~> 0.21"
 # Use Passenger standalone on deployed Rocky hosts
 gem "passenger", require: false
 

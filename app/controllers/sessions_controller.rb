@@ -39,7 +39,7 @@ class SessionsController < ApplicationController
         redirect_to destination
       end
     else
-      redirect_to root_url
+      unauthorized
     end
   end
 

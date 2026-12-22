@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_28_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_173000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -112,6 +112,41 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_28_140000) do
     t.index ["created_at"], name: "index_audits_on_created_at"
     t.index ["request_uuid"], name: "index_audits_on_request_uuid"
     t.index ["user_id", "user_type"], name: "user_index"
+  end
+
+  create_table "cloud_connections", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "dataset_id", null: false
+    t.string "provider", null: false
+    t.text "encrypted_credentials"
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["dataset_id"], name: "index_cloud_connections_on_dataset_id"
+    t.index ["expires_at"], name: "index_cloud_connections_on_expires_at"
+    t.index ["user_id"], name: "index_cloud_connections_on_user_id"
+  end
+
+  create_table "cloud_imports", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "dataset_id", null: false
+    t.bigint "cloud_connection_id", null: false
+    t.bigint "datafile_id"
+    t.string "provider", null: false
+    t.string "status", default: "queued", null: false
+    t.jsonb "source_metadata", default: {}, null: false
+    t.bigint "bytes_downloaded", default: 0, null: false
+    t.text "error_message"
+    t.string "storage_key", null: false
+    t.string "s3_upload_id"
+    t.jsonb "s3_uploaded_parts", default: [], null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["cloud_connection_id"], name: "index_cloud_imports_on_cloud_connection_id"
+    t.index ["datafile_id"], name: "index_cloud_imports_on_datafile_id", unique: true
+    t.index ["dataset_id"], name: "index_cloud_imports_on_dataset_id"
+    t.index ["status"], name: "index_cloud_imports_on_status"
+    t.index ["user_id"], name: "index_cloud_imports_on_user_id"
   end
 
   create_table "contributors", force: :cascade do |t|
@@ -567,6 +602,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_28_140000) do
   add_foreign_key "archive_extract_errors", "archive_extract_responses"
   add_foreign_key "archive_extract_requests", "datafiles"
   add_foreign_key "archive_extract_responses", "archive_extract_requests"
+  add_foreign_key "cloud_connections", "datasets"
+  add_foreign_key "cloud_connections", "users"
+  add_foreign_key "cloud_imports", "cloud_connections"
+  add_foreign_key "cloud_imports", "datafiles", on_delete: :nullify
+  add_foreign_key "cloud_imports", "datasets"
+  add_foreign_key "cloud_imports", "users"
   add_foreign_key "contributors", "datasets"
   add_foreign_key "creators", "datasets"
   add_foreign_key "datafiles", "datasets"

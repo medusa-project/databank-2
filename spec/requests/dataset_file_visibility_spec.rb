@@ -21,6 +21,27 @@ RSpec.describe "Dataset file visibility", type: :request do
     Nokogiri::HTML(response.body).at_css('section[aria-label="Files"]')
   end
 
+  it "renders the custom download control as an accessible semantic button" do
+    dataset = create(:dataset, :published, depositor_email: "owner-files@example.edu", all_medusa: true)
+    dataset.datafiles.update_all(storage_root: "medusa")
+    create(:datafile, dataset: dataset, attach_binary: false, storage_root: "medusa")
+    sign_in_as(email: "owner-files@example.edu")
+
+    get dataset_path(dataset)
+
+    expect(response).to have_http_status(:ok)
+    button = files_section.at_css("button#request-download-button")
+    expect(button["type"]).to eq("button")
+    expect(button["aria-label"]).to eq("Create a custom zip file with selected files from this dataset")
+    expect(button["data-action"]).to include("custom-downloader#requestDownload")
+    expect(button["disabled"]).to be_present
+    expect(button.at_css(".idb-button-icon.fa-download[aria-hidden='true']")).to be_present
+    expect(button.at_css("#custom-download-label").text).to eq("Get Custom Zip and Download Link for Selected")
+    expect(button.at_css("#custom-download-count[aria-live='polite']").text).to eq("(0)")
+    expect(files_section["data-controller"]).to include("custom-downloader")
+    expect(files_section.css('input[name="selected_files[]"][data-action="custom-downloader#updateTotal"]').size).to eq(2)
+  end
+
   [ Dataset::HOLD_TEMP_FILE, Dataset::HOLD_PERM_FILE ].each do |hold|
     it "replaces the file listing and external links with a message for guests under #{hold}" do
       dataset = create(:dataset, :published, hold_state: hold,

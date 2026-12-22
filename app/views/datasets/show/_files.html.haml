@@ -3,7 +3,7 @@
 - globus_downloadable = dataset.globus_downloadable?
 - show_bulk_file_actions = can?(:view_files, dataset) && datafile_count > 1 && dataset.fileset_preserved? || dataset.globus_downloadable? && !dataset.external_files?
 - can_view_files = can?(:view_files, dataset)
-%section.idb-section-card{aria: { label: "Files" }}
+%section.idb-section-card{aria: { label: "Files" }, data: { controller: "custom-downloader", custom_downloader_url_value: download_link_dataset_path(dataset, **shared_access_params) }}
   %details.idb-section-disclosure{open: true}
     %summary
       - if dataset.external_files? && can_view_files
@@ -19,16 +19,14 @@
         = render "globus_delay_alert", dataset: dataset
       - if show_bulk_file_actions && can_view_files
         .dataset-files-controls
-          %form#custom-download-form{data: {controller: "custom-downloader", custom_downloader_url_value: download_link_dataset_path(dataset, **shared_access_params)}, style: "margin: 0"}
-            .dataset-files-controls-row
-              .dataset-files-controls-left
-                %label.dataset-select-all-label
-                  %input#checkAllFiles{type: "checkbox", data: {action: "custom-downloader#toggleSelectAll"}, aria: {label: "Select all files"}}
-                  %span Select all
-              .dataset-files-controls-center
-                %button.idb-button-primary{type: "button", data: {action: "custom-downloader#requestDownload"}, id: "request-download-button", disabled: true, aria: {label: "Create a custom zip file with selected files from this dataset"}}
-                  %span Get Custom Zip and Download Link for Selected
-                  %span#custom-download-count (0)
+          .dataset-files-controls-row
+            .dataset-files-controls-left
+              %label.dataset-select-all-label
+                %input#checkAllFiles{type: "checkbox", data: {action: "custom-downloader#toggleSelectAll"}, aria: {label: "Select all files"}}
+                %span Select all
+            .dataset-files-controls-center
+              - custom_download_label = safe_join([tag.span("Get Custom Zip and Download Link for Selected", id: "custom-download-label"), tag.span("(0)", id: "custom-download-count", aria: { live: "polite" })], " ")
+              = semantic_action_button(action: :download, label: custom_download_label, style: :idb, type: "button", id: "request-download-button", disabled: true, aria: { label: "Create a custom zip file with selected files from this dataset" }, data: { action: "custom-downloader#requestDownload" })
 
         #download-link-modal{role: "dialog", aria: {labelledby: "download-link-modal-title", hidden: "true"}}
           .modal-content

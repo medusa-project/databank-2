@@ -13,6 +13,47 @@ RSpec.describe "Datasets workflow", type: :request do
     ActionMailer::Base.deliveries.clear
   end
 
+  it "schedules DataCite metadata release when publishing an embargoed dataset" do
+    sign_in_as(email: "embargo-owner@example.edu", name: "Embargo Owner", role: "depositor")
+    dataset = create(:dataset, :with_required_metadata, owner_uid: "embargo-owner@example.edu",
+                     depositor_email: "embargo-owner@example.edu", embargo: Dataset::EMBARGO_METADATA,
+                     release_date: Date.current + 10.days)
+
+    expect { post publish_dataset_path(dataset) }
+      .to have_enqueued_job(Doi::ReleaseMetadataEmbargoJob).with(dataset.id)
+    expect(dataset.reload).to be_published
+  end
+
+  it "synchronizes published edits and reschedules an updated metadata embargo" do
+    sign_in_as(email: "edit-owner@example.edu", name: "Edit Owner", role: "depositor")
+    dataset = create(:dataset, :published, owner_uid: "edit-owner@example.edu", depositor_email: "edit-owner@example.edu",
+                     identifier: "10.5072/example", embargo: Dataset::EMBARGO_METADATA, release_date: Date.current + 10.days)
+    service = instance_double(Doi::IdentifierService, mint_for_publish!: dataset.identifier)
+    allow(Doi::IdentifierService).to receive(:new).and_return(service)
+
+    expect do
+      patch dataset_path(dataset), params: { dataset: { title: "Updated title", release_date: (Date.current + 5.days).iso8601 } }
+    end.to have_enqueued_job(Doi::ReleaseMetadataEmbargoJob).with(dataset.id)
+
+    expect(response).to redirect_to(dataset_path(dataset))
+    expect(service).to have_received(:mint_for_publish!).with(require_success: true)
+  end
+
+  it "warns when a published edit cannot be synchronized with DataCite" do
+    sign_in_as(email: "sync-owner@example.edu", name: "Sync Owner", role: "depositor")
+    dataset = create(:dataset, :published, owner_uid: "sync-owner@example.edu", depositor_email: "sync-owner@example.edu",
+                     identifier: "10.5072/example")
+    service = instance_double(Doi::IdentifierService)
+    allow(Doi::IdentifierService).to receive(:new).and_return(service)
+    allow(service).to receive(:mint_for_publish!).and_raise(Net::OpenTimeout, "timeout")
+
+    patch dataset_path(dataset), params: { dataset: { title: "Updated title" } }
+
+    expect(dataset.reload.title).to eq("Updated title")
+    expect(response).to redirect_to(dataset_path(dataset))
+    expect(flash[:alert]).to include("DataCite was not updated")
+  end
+
   it "allows a depositor to create edit and publish a dataset with contact creator" do
     clear_enqueued_jobs
     sign_in_as(email: "owner@example.edu", name: "Owner User", role: "depositor")
@@ -21,7 +62,7 @@ RSpec.describe "Datasets workflow", type: :request do
       dataset: {
         title: "Draft Dataset",
         description: "Initial description",
-        keywords: "climate,temperature",
+        keywords: "climate;temperature",
         subject: "Environmental Science",
         license: "CC-BY-4.0",
         publisher: "Illinois Data Bank"
@@ -39,7 +80,7 @@ RSpec.describe "Datasets workflow", type: :request do
       dataset: {
         title: "Updated Dataset",
         description: "Updated description",
-        keywords: "climate,temperature,time-series",
+        keywords: "climate;temperature;time-series",
         subject: "Earth Systems",
         license: "CC0",
         publisher: "University Library"
@@ -89,7 +130,7 @@ RSpec.describe "Datasets workflow", type: :request do
     dataset.reload
     expect(dataset).to be_published
     expect(dataset.title).to eq("Updated Dataset")
-    expect(dataset.keywords).to eq("climate,temperature,time-series")
+    expect(dataset.keywords).to eq("climate;temperature;time-series")
     expect(dataset.subject).to eq("Earth Systems")
     expect(dataset.license).to eq("CC0")
     expect(dataset.publisher).to eq("University Library")

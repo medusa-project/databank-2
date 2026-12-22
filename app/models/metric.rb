@@ -276,6 +276,7 @@ class Metric
           num_relationships
           num_creators
           subject
+          keywords
           citation_text
         ]
 
@@ -293,6 +294,7 @@ class Metric
               non_version_relationship_count(dataset).to_s,
               dataset.creators.count.to_s,
               dataset.subject.to_s,
+              dataset.keywords,
               dataset.plain_text_citation
             ]
 

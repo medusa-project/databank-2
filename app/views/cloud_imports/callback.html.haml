@@ -1,0 +1,7 @@
+%section{data: { controller: "cloud-oauth-result", cloud_oauth_result_provider_value: @provider,
+  cloud_oauth_result_success_value: @oauth_success ? "true" : "false" }}
+  %h2= "#{@provider == 'box' ? 'Box' : 'Google Drive'} authorization"
+  - if @oauth_success
+    %p Authorization succeeded. You can close this window and return to the dataset to select a file.
+  - else
+    %p{role: "alert"}= @oauth_error

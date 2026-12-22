@@ -34,6 +34,7 @@ module DatasetsController::Publishable
         published_at: Time.current,
         identifier: identifier
       )
+      Doi::ReleaseMetadataEmbargoJob.schedule_for(dataset: @dataset)
       Ingest::PublishDatasetEventJob.perform_later(@dataset.id)
       Globus::SubmitDatasetTransferJob.perform_later(@dataset.id)
       redirect_to dataset_path(@dataset), notice: "Dataset published. DOI: #{@dataset.identifier}"

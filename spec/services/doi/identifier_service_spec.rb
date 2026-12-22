@@ -11,7 +11,7 @@ RSpec.describe Doi::IdentifierService, type: :service do
     )
   end
 
-  let(:client) { instance_double(Doi::DataciteClient, register_doi!: true) }
+  let(:client) { instance_double(Doi::DataciteClient, register_doi!: true, update_doi!: true, hide_doi!: true, doi_state!: nil) }
 
   before do
     expect(Net::HTTP).not_to receive(:start)
@@ -38,15 +38,47 @@ RSpec.describe Doi::IdentifierService, type: :service do
     end
   end
 
-  it "returns existing identifier without reminting" do
+  it "publishes an existing identifier without reminting" do
     dataset.update!(identifier: "10.5555/existing-doi")
     expect(dataset).not_to receive(:generate_doi)
 
     doi = described_class.new(dataset).mint_for_publish!
 
     expect(doi).to eq("10.5555/existing-doi")
-    expect(Doi::DataciteClient).not_to have_received(:new)
+    expect(client).to have_received(:update_doi!).with(
+      dataset: dataset, doi: doi, dataset_url: "https://databank.test/datasets/#{dataset.key}", event: "publish"
+    )
     expect(client).not_to have_received(:register_doi!)
+  end
+
+  it "registers an embargoed existing identifier without publishing it" do
+    dataset.update!(identifier: "10.5555/existing-doi", embargo: Dataset::EMBARGO_METADATA, release_date: Date.current + 10.days)
+
+    described_class.new(dataset).mint_for_publish!
+
+    expect(client).to have_received(:update_doi!).with(
+      dataset: dataset, doi: dataset.identifier, dataset_url: "https://databank.test/datasets/#{dataset.key}", event: "register"
+    )
+  end
+
+  it "updates a findable DOI without requesting another publish transition" do
+    dataset.update!(identifier: "10.5555/existing-doi")
+    allow(client).to receive(:doi_state!).and_return("findable")
+
+    described_class.new(dataset).mint_for_publish!
+
+    expect(client).to have_received(:update_doi!).with(
+      dataset: dataset, doi: dataset.identifier, dataset_url: "https://databank.test/datasets/#{dataset.key}", event: nil
+    )
+  end
+
+  it "redacts and hides a findable DOI when applying a metadata embargo" do
+    dataset.update!(identifier: "10.5555/existing-doi", embargo: Dataset::EMBARGO_METADATA, release_date: Date.current + 10.days)
+    allow(client).to receive(:doi_state!).and_return("findable")
+
+    expect(client).to receive(:update_doi!).ordered
+    expect(client).to receive(:hide_doi!).with(doi: dataset.identifier).ordered
+    described_class.new(dataset).mint_for_publish!
   end
 
   it "registers the generated DOI with the configured client and dataset URL" do
@@ -77,5 +109,12 @@ RSpec.describe Doi::IdentifierService, type: :service do
     expect do
       described_class.new(dataset).mint_for_publish!
     end.to raise_error { |raised| expect(raised).to equal(error) }
+  end
+
+  it "raises a registration error when the caller requires success" do
+    allow(client).to receive(:register_doi!).and_raise(Net::OpenTimeout, "connection timed out")
+
+    expect { described_class.new(dataset).mint_for_publish!(require_success: true) }
+      .to raise_error(Net::OpenTimeout, "connection timed out")
   end
 end

@@ -6,20 +6,76 @@ class User < ApplicationRecord
   validates :email,    presence: true, uniqueness: true
   validates :role,     inclusion: { in: ROLES }
 
-  def self.from_omniauth(auth)
-    return unless auth && auth[:uid]
-
-    user = User.find_by(provider: auth["provider"], uid: auth["uid"])
-    if user
-      user.update_with_omniauth(auth)
-    else
-      user = User.create_with_omniauth(auth)
+  class << self
+    # Cache the admin netids to avoid repeated config parsing
+    def admin_netids
+      @admin_netids ||= IDB_CONFIG[:admin][:netids].to_s.split(",").map(&:strip).reject(&:blank?).freeze
     end
-    user
-  end
 
-  def self.guest
-    new(role: "guest")
+    def from_omniauth(auth)
+      info = auth["info"] if auth.respond_to?(:[])
+      return unless info.is_a?(Hash) && info["email"].present?
+
+      provider = auth["provider"]
+      uid = auth["uid"]
+      return if provider.blank? || uid.blank?
+
+      user_by_uid = User.find_by(provider: provider, uid: uid)
+      user_by_email = User.find_by(email: info["email"])
+
+      if user_by_uid || user_by_email
+        return unless user_by_uid && user_by_email && user_by_uid.id == user_by_email.id
+
+        user_by_uid.update_with_omniauth(auth)
+      else
+        User.create_with_omniauth(auth)
+      end
+    end
+
+    def guest
+      new(role: "guest")
+    end
+
+    def create_with_omniauth(auth)
+      auth["info"]["role"] = User.user_role(auth) if auth["provider"] == "shibboleth"
+      create! do |user|
+        user.provider = auth["provider"]
+        user.uid = auth["uid"]
+        user.email = auth["info"]["email"]
+        user.username = auth["info"]["email"].split("@").first
+        user.name = auth["info"]["name"]
+        user.role = auth["info"]["role"].presence || "depositor"
+      end
+    end
+
+    def user_role(auth)
+      return "admin" if admin_netids.include?(auth["info"]["email"].split("@").first)
+
+      return "curator" if ManagedCurator.exists?(email: auth["info"]["email"].strip.downcase)
+
+      affiliations = auth.dig("extra", "raw_info", "iTrustAffiliation")
+      return "no_deposit" unless affiliations.respond_to?(:split)
+
+      affiliation_list = affiliations.split(";")
+      return "depositor" if affiliation_list.include?("staff")
+
+      if affiliation_list.include?("student")
+        level_code = auth.dig("extra", "raw_info", "uiucEduStudentLevelCode")
+        return level_code == "1U" ? "no_deposit" : "depositor"
+      end
+
+      "no_deposit"
+    rescue StandardError
+      "no_deposit"
+    end
+
+    def illinois_email_for(netid)
+      normalized_netid = normalize_admin_identifier(netid)
+      return "" if normalized_netid.blank?
+      return normalized_netid if normalized_netid.include?("@")
+
+      "#{normalized_netid}@illinois.edu"
+    end
   end
 
   def admin?
@@ -27,12 +83,8 @@ class User < ApplicationRecord
   end
 
   def system_admin?
-    admin_netids_str = IDB_CONFIG[:admin][:netids].to_s.strip
-    return false if admin_netids_str.blank?
-
-    admin_netids = admin_netids_str.split(",").map { |x| x.strip }
-    admin_uids = admin_netids.map { |x| "#{x}@illinois.edu" }
-    return true if admin_uids.include?(uid)
+    # for User records, uid is formatted as an email address
+    return true if admin_netids.include?(uid.split("@").first)
 
     # In development/test only: allow users with the admin role (via role switcher)
     # to be treated as system admins for testing. In demo/production, system admin
@@ -55,18 +107,6 @@ class User < ApplicationRecord
     ManagedDepositException.exists?(email: email.strip.downcase)
   end
 
-  def self.create_with_omniauth(auth)
-    auth["info"]["role"] = User.user_role(auth) if auth["provider"] == "shibboleth"
-    create! do |user|
-      user.provider = auth["provider"]
-      user.uid = auth["uid"]
-      user.email = auth["info"]["email"]
-      user.username = auth["info"]["email"].split("@").first
-      user.name = auth["info"]["name"]
-      user.role = auth["info"]["role"].presence || "depositor"
-    end
-  end
-
   def update_with_omniauth(auth)
     auth["info"]["role"] = User.user_role(auth) if auth["provider"] == "shibboleth"
     update_attribute(:provider, auth["provider"]) # rubocop:disable Rails/SkipsModelValidations
@@ -78,62 +118,7 @@ class User < ApplicationRecord
     self
   end
 
-  def self.user_role(auth)
-    affiliations = auth.dig("extra", "raw_info", "iTrustAffiliation")
-    return "no_deposit" unless affiliations.respond_to?(:split)
-
-    affiliation_list = affiliations.split(";")
-    return "depositor" if affiliation_list.include?("staff")
-
-    if affiliation_list.include?("student")
-      level_code = auth.dig("extra", "raw_info", "uiucEduStudentLevelCode")
-      return level_code == "1U" ? "no_deposit" : "depositor"
-    end
-
-    "no_deposit"
-  rescue StandardError
-    "no_deposit"
-  end
-
   def config_admin?
-    self.class.config_admin?(uid: uid, email: email, username: username)
-  end
-
-  def self.config_admin?(uid:, email:, username: nil)
-    identifiers = normalized_admin_identifiers(uid: uid, email: email, username: username)
-    return false if identifiers.empty?
-
-    (configured_admin_netids + configured_admin_emails).any? do |configured_identifier|
-      identifiers.include?(configured_identifier)
-    end
-  end
-
-  def self.configured_admin_netids
-    raw_netids = IdbConfig.fetch(:admin, :netids, default: "")
-
-    raw_netids.to_s.split(",").map { |value| normalize_admin_identifier(value) }.reject(&:blank?).uniq
-  end
-
-  def self.configured_admin_emails
-    configured_admin_netids.map { |netid| illinois_email_for(netid) }
-  end
-
-  def self.normalized_admin_identifiers(uid:, email:, username: nil)
-    [ uid, email, username, illinois_email_for(username) ]
-      .map { |value| normalize_admin_identifier(value) }
-      .reject(&:blank?)
-      .uniq
-  end
-
-  def self.normalize_admin_identifier(value)
-    value.to_s.strip.downcase
-  end
-
-  def self.illinois_email_for(netid)
-    normalized_netid = normalize_admin_identifier(netid)
-    return "" if normalized_netid.blank?
-    return normalized_netid if normalized_netid.include?("@")
-
-    "#{normalized_netid}@illinois.edu"
+    IDB_CONFIG[:admin].include?(uid)
   end
 end

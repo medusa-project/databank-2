@@ -1,4 +1,16 @@
 Rails.application.routes.draw do
+  get "integrations/:provider/callback", to: "cloud_imports#callback", as: :cloud_import_callback,
+      constraints: { provider: /google_drive|box/ }
+  scope "datasets/:dataset_key/cloud/:provider", constraints: { provider: /google_drive|box/ } do
+    post "authorize", to: "cloud_imports#authorize"
+    get "picker", to: "cloud_imports#picker"
+    post "preview", to: "cloud_imports#preview"
+    get "imports", to: "cloud_imports#index"
+    post "imports", to: "cloud_imports#create"
+    delete "authorization", to: "cloud_imports#disconnect"
+    delete "imports/:id", to: "cloud_imports#destroy"
+    delete "imports/:id/notice", to: "cloud_imports#dismiss"
+  end
   post "files", to: "tus_files#create"
   post "files/", to: "tus_files#create"
   patch "files/:id", to: "tus_files#update"
@@ -33,6 +45,7 @@ Rails.application.routes.draw do
       get :download_bibtex
       get :download_plaintext_citation
       get :confirm_review
+      get :medusa_integration
       post :suppression_action
       get :suppress_changelog
       get :unsuppress_changelog
@@ -61,6 +74,7 @@ Rails.application.routes.draw do
       post "reject_version_request/:version_request_id", action: :reject_version_request, as: :reject_version_request
       post :publish
       post :replay_failed_deliveries
+      post :send_missing_to_medusa
     end
     resources :datafiles, param: :web_id, except: %i[new show] do
       member {

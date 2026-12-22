@@ -65,7 +65,7 @@ RSpec.describe "External delivery attempts index", type: :request do
     }
 
     expect(response).to have_http_status(:ok)
-    expect(response.body).to include("External Delivery Audit")
+    expect(response.body).to include("Medusa Integration Report")
     expect(response.body).to include(dataset_one.key)
     expect(response.body).to include("ingest")
     expect(response.body).to include("failed")
@@ -90,7 +90,7 @@ RSpec.describe "External delivery attempts index", type: :request do
     get admin_external_delivery_attempts_path
 
     expect(response).to have_http_status(:ok)
-    expect(response.body).to include("External Delivery Audit")
+    expect(response.body).to include("Medusa Integration Report")
     expect(response.body).to include(dataset_one.key)
     expect(response.body).to include("Curator visible")
   end
@@ -429,9 +429,11 @@ RSpec.describe "External delivery attempts index", type: :request do
       error_message: "No matching delivery attempt"
     )
 
-    post acknowledge_admin_ingest_response_event_path(orphan_event)
+    post acknowledge_admin_ingest_response_event_path(orphan_event), headers: {
+      "HTTP_REFERER" => medusa_integration_dataset_path(dataset_one)
+    }
 
-    expect(response).to have_http_status(:redirect)
+    expect(response).to redirect_to(medusa_integration_dataset_path(dataset_one))
     follow_redirect!
     expect(response.body).to include("Orphaned ingest response acknowledged.")
 

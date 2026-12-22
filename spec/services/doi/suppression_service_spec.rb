@@ -2,7 +2,7 @@ require "rails_helper"
 
 RSpec.describe Doi::SuppressionService, type: :service do
   let(:dataset) { create(:dataset, identifier: "10.5072/example") }
-  let(:client) { instance_double(Doi::DataciteClient, hide_doi!: true, update_doi!: true) }
+  let(:client) { instance_double(Doi::DataciteClient, hide_doi!: true, update_doi!: true, doi_state!: "findable") }
   let(:logger) { instance_double(ActiveSupport::Logger, warn: nil) }
   let(:service) { described_class.new(dataset, logger: logger) }
 
@@ -19,7 +19,7 @@ RSpec.describe Doi::SuppressionService, type: :service do
   end
 
   {
-    suppress_metadata: :hide_doi!,
+    suppress_metadata: :update_doi!,
     unsuppress_metadata: :update_doi!
   }.each do |operation, client_method|
     describe "##{operation}" do
@@ -52,14 +52,27 @@ RSpec.describe Doi::SuppressionService, type: :service do
     end
   end
 
-  it "hides metadata for the existing DOI" do
+  it "updates temporarily suppressed metadata without hiding the DOI" do
+    dataset.update!(hold_state: Dataset::HOLD_TEMP_METADATA)
+
     expect(service.suppress_metadata).to be(true)
-    expect(client).to have_received(:hide_doi!).with(doi: dataset.identifier)
-    expect(client).not_to have_received(:update_doi!)
+    expect(client).to have_received(:update_doi!).with(
+      dataset: dataset, doi: dataset.identifier, dataset_url: "https://databank.test/datasets/#{dataset.key}", event: nil
+    )
+    expect(client).not_to have_received(:hide_doi!)
     expect(logger).not_to have_received(:warn)
   end
 
+  it "redacts metadata before hiding a permanently suppressed DOI" do
+    dataset.update!(hold_state: Dataset::HOLD_PERM_METADATA)
+
+    expect(client).to receive(:update_doi!).ordered
+    expect(client).to receive(:hide_doi!).with(doi: dataset.identifier).ordered
+    expect(service.suppress_metadata).to be(true)
+  end
+
   it "republishes metadata with the dataset URL when unsuppressing" do
+    allow(client).to receive(:doi_state!).and_return("registered")
     expect(service.unsuppress_metadata).to be(true)
     expect(client).to have_received(:update_doi!).with(
       dataset: dataset,
@@ -69,5 +82,27 @@ RSpec.describe Doi::SuppressionService, type: :service do
     )
     expect(client).not_to have_received(:hide_doi!)
     expect(logger).not_to have_received(:warn)
+  end
+
+  it "restores metadata without publishing an already findable DOI" do
+    expect(service.unsuppress_metadata).to be(true)
+    expect(client).to have_received(:update_doi!).with(
+      dataset: dataset, doi: dataset.identifier, dataset_url: "https://databank.test/datasets/#{dataset.key}", event: nil
+    )
+  end
+
+  it "does not hide an already registered DOI" do
+    dataset.update!(hold_state: Dataset::HOLD_PERM_METADATA)
+    allow(client).to receive(:doi_state!).and_return("registered")
+
+    expect(service.suppress_metadata).to be(true)
+    expect(client).not_to have_received(:hide_doi!)
+  end
+
+  it "reports a missing DOI instead of creating one during suppression" do
+    allow(client).to receive(:doi_state!).and_return(nil)
+
+    expect(service.suppress_metadata).to be(false)
+    expect(client).not_to have_received(:update_doi!)
   end
 end

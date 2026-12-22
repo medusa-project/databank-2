@@ -107,3 +107,12 @@ Why coverage can reasonably be below 80% in the short term:
 - treat `80%` as a medium-term target, not an immediate hard gate
 - each feature branch should add tests for meaningful behavior changes, especially service logic and permission rules
 - prioritize low-covered core code with operational risk (migration services, auth/access control, publish/version workflows) before chasing cosmetic line gains
+
+## Basic Testing on Demo before deploying to Production, then after deploying to Production
+
+There are some features that act differently a local development server than on a server in aws.
+While configuration and infrastructure particulars are distinct per server, testing on the demo server can find some broad configuration or infrastructure issues.
+
+- log in - Shibboleth is only available on the servers
+- search - logged out, logged in as curator, switch role to depositor
+- create draft (on Demo, follow through to publish)

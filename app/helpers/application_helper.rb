@@ -39,15 +39,9 @@ module ApplicationHelper
       icon: "magnifying-glass",
       icon_style: :solid
     },
-    secondary: {
-      label: "Secondary",
-      variant: "secondary",
-      icon: "minus",
-      icon_style: :solid
-    },
     preview: {
       label: "Preview",
-      variant: "secondary",
+      variant: "primary",
       icon: "eye",
       icon_style: :solid
     },
@@ -95,7 +89,7 @@ module ApplicationHelper
     },
     help: {
       label: "Get Help",
-      variant: "secondary",
+      variant: "primary",
       icon: "question-circle",
       icon_style: :regular
     },
@@ -107,13 +101,13 @@ module ApplicationHelper
     },
     up: {
       label: "Up",
-      variant: "secondary",
+      variant: "primary",
       icon: "arrow-up",
       icon_style: :solid
     },
     down: {
       label: "Down",
-      variant: "secondary",
+      variant: "primary",
       icon: "arrow-down",
       icon_style: :solid
     },

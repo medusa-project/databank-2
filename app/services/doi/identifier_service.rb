@@ -4,19 +4,32 @@ module Doi
       @dataset = dataset
     end
 
-    def mint_for_publish!
-      return @dataset.identifier if @dataset.identifier.present?
+    def mint_for_publish!(require_success: false)
+      existing_doi = @dataset.identifier.present?
+      doi = @dataset.identifier.presence || @dataset.generate_doi
+      return doi unless datacite_enabled?
 
-      generated_doi = @dataset.generate_doi
-      return generated_doi unless datacite_enabled?
-
-      register_with_datacite!(generated_doi)
-      generated_doi
+      if existing_doi
+        state = datacite_client.doi_state!(doi: doi)
+        embargoed = @dataset.metadata_embargoed? && !@dataset.embargo_released?
+        event = if embargoed
+          "register" unless %w[findable registered].include?(state)
+        else
+          "publish" unless state == "findable"
+        end
+        datacite_client.update_doi!(
+          dataset: @dataset, doi: doi, dataset_url: dataset_url, event: event
+        )
+        datacite_client.hide_doi!(doi: doi) if embargoed && state == "findable"
+      else
+        register_with_datacite!(doi)
+      end
+      doi
     rescue StandardError => e
-      raise e if datacite_strict?
+      raise e if require_success || datacite_strict?
 
       Rails.logger.warn("DataCite registration skipped: #{e.message}")
-      generated_doi
+      doi
     end
 
     private
