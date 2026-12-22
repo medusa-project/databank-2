@@ -333,6 +333,8 @@ class DatasetsController < ApplicationController
 
   def update
     authorize! :update, @dataset
+    previous_embargo = @dataset.embargo
+    previous_release_date = @dataset.release_date
     requested_org_mode = if dataset_params.key?(:org_creators)
       ActiveModel::Type::Boolean.new.cast(dataset_params[:org_creators])
     else
@@ -343,6 +345,18 @@ class DatasetsController < ApplicationController
       Dataset.transaction do
         @dataset.update!(dataset_params)
         @dataset.prune_creators_for_mode!(org_mode: requested_org_mode)
+      end
+      if @dataset.embargo != previous_embargo || @dataset.release_date != previous_release_date
+        Doi::ReleaseMetadataEmbargoJob.schedule_for(dataset: @dataset)
+      end
+      if @dataset.published? && @dataset.identifier.present? && !@dataset.hold_blocks_public_metadata?
+        begin
+          Doi::IdentifierService.new(@dataset).mint_for_publish!(require_success: true)
+        rescue StandardError => e
+          Rails.logger.warn("DataCite update failed for #{@dataset.key}: #{e.class}: #{e.message}")
+          redirect_to dataset_path(@dataset), alert: "Dataset updated in IDB, but DataCite was not updated."
+          return
+        end
       end
       if params[:save_and_exit].present?
         redirect_to datasets_path, notice: "Dataset updated and saved."

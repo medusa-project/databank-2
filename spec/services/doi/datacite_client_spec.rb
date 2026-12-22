@@ -17,6 +17,7 @@ RSpec.describe Doi::DataciteClient, type: :service do
   end
 
   before do
+    dataset.creators.create!(name: "Ada Researcher")
     allow(Net::HTTP).to receive(:start).with("api.example.test", 443, use_ssl: true).and_yield(http)
     allow(http).to receive(:request) do |request|
       @request = request
@@ -50,7 +51,8 @@ RSpec.describe Doi::DataciteClient, type: :service do
       "publisher" => "Illinois Data Bank"
     )
     expect(attributes.fetch("titles")).to eq([ { "title" => "Published dataset" } ])
-    expect(attributes.fetch("types")).to eq({ "resourceTypeGeneral" => "Dataset" })
+    expect(attributes.fetch("creators")).to eq([ { "name" => "Ada Researcher" } ])
+    expect(attributes.fetch("types")).to eq({ "resourceTypeGeneral" => "Dataset", "resourceType" => "Dataset" })
     expect(attributes.fetch("relatedIdentifiers")).to eq([
       {
         "relatedIdentifier" => "https://doi.org/10.1000/example",
@@ -71,6 +73,37 @@ RSpec.describe Doi::DataciteClient, type: :service do
     client.register_doi!(dataset: dataset, doi: doi, dataset_url: dataset_url)
 
     expect(JSON.parse(@request.body).dig("data", "attributes", "publicationYear")).to eq(2024)
+  end
+
+  it "includes structured descriptive metadata" do
+    dataset.update!(description: "A dataset abstract", keywords: "research; data", license: "CCBY4",
+                    release_date: Date.new(2025, 6, 1), dataset_version: "2")
+    dataset.creators.first.update!(given_name: "Ada", family_name: "Researcher", email: "ada@illinois.edu",
+                                   identifier: "0000-0001-2345-6789", identifier_scheme: "ORCID", is_contact: true)
+    dataset.creators.create!(name: "Research Group", institution_name: "Research Group", type_of: Dataset::CREATOR_TYPE_INSTITUTION)
+    dataset.contributors.create!(name: "Other Contact")
+    dataset.funders.create!(name: "National Science Foundation", identifier: "10.13039/100000001",
+                            identifier_scheme: "Crossref Funder ID", grant: "12345")
+
+    client.register_doi!(dataset: dataset, doi: doi, dataset_url: dataset_url)
+    attributes = JSON.parse(@request.body).fetch("data").fetch("attributes")
+
+    expect(attributes.fetch("creators")).to include(
+      hash_including("name" => "Researcher, Ada", "nameType" => "Personal", "givenName" => "Ada", "familyName" => "Researcher",
+                     "nameIdentifiers" => [ { "nameIdentifier" => "0000-0001-2345-6789", "nameIdentifierScheme" => "ORCID" } ],
+                     "affiliation" => [ { "name" => "University of Illinois", "affiliationIdentifier" => "https://ror.org/047426m28", "affiliationIdentifierScheme" => "ROR" } ]),
+      { "name" => "Research Group", "nameType" => "Organizational" }
+    )
+    expect(attributes.fetch("contributors").map { |contact| contact.fetch("name") }).to contain_exactly("Researcher, Ada", "Other Contact")
+    expect(attributes).to include(
+      "publicationYear" => 2025,
+      "subjects" => [ { "subject" => "research" }, { "subject" => "data" } ],
+      "dates" => [ { "date" => "2025-06-01", "dateType" => "Available" } ],
+      "version" => "2",
+      "rightsList" => [ { "rights" => "Creative Commons Attribution 4.0 International (CC BY 4.0)", "rightsUri" => "https://creativecommons.org/licenses/by/4.0/" } ],
+      "descriptions" => [ { "description" => "A dataset abstract", "descriptionType" => "Abstract" } ],
+      "fundingReferences" => [ { "funderName" => "National Science Foundation", "funderIdentifier" => "https://doi.org/10.13039/100000001", "funderIdentifierType" => "Crossref Funder ID", "awardNumber" => "12345" } ]
+    )
   end
 
   it "uses the current year for an unpublished dataset" do
@@ -100,6 +133,26 @@ RSpec.describe Doi::DataciteClient, type: :service do
     ])
   end
 
+  it "registers embargoed metadata without exposing the original fields" do
+    dataset.update!(embargo: Dataset::EMBARGO_METADATA, release_date: Date.current + 10.days)
+
+    client.register_doi!(dataset: dataset, doi: doi, dataset_url: dataset_url)
+    attributes = JSON.parse(@request.body).fetch("data").fetch("attributes")
+
+    expect(attributes).to include("event" => "register", "creators" => [ { "name" => "[Embargoed]" } ],
+                                  "titles" => [ { "title" => "[Embargoed]" } ], "subjects" => [], "fundingReferences" => [],
+                                  "relatedIdentifiers" => [], "rightsList" => [], "contributors" => [])
+    expect(attributes.fetch("descriptions").first.fetch("description")).not_to include(dataset.description)
+  end
+
+  it "rejects a metadata embargo without a release date" do
+    dataset.embargo = Dataset::EMBARGO_METADATA
+    dataset.release_date = nil
+
+    expect { client.register_doi!(dataset: dataset, doi: doi, dataset_url: dataset_url) }
+      .to raise_error(ArgumentError, /requires a release date/)
+  end
+
   describe "#update_doi!" do
     let(:http_response) { Net::HTTPOK.new("1.1", "200", "OK") }
 
@@ -123,10 +176,18 @@ RSpec.describe Doi::DataciteClient, type: :service do
           "attributes" => {
             "event" => "publish",
             "url" => dataset_url,
+            "creators" => [ { "name" => "Ada Researcher" } ],
             "titles" => [ { "title" => "Published dataset" } ],
             "publisher" => "Custom Publisher",
             "publicationYear" => 2024,
-            "types" => { "resourceTypeGeneral" => "Dataset" },
+            "types" => { "resourceTypeGeneral" => "Dataset", "resourceType" => "Dataset" },
+            "contributors" => [],
+            "subjects" => [ { "subject" => "test,metadata" } ],
+            "dates" => [],
+            "version" => "1",
+            "rightsList" => [ { "rights" => "CC0 1.0 Universal Public Domain Dedication (CC0 1.0)", "rightsUri" => "https://creativecommons.org/publicdomain/zero/1.0/" } ],
+            "descriptions" => [ { "description" => "Dataset description", "descriptionType" => "Abstract" } ],
+            "fundingReferences" => [],
             "relatedIdentifiers" => [
               {
                 "relatedIdentifier" => "https://example.test/article",
@@ -151,6 +212,30 @@ RSpec.describe Doi::DataciteClient, type: :service do
         )
       end
     end
+
+    it "replaces sensitive metadata when the dataset is suppressed" do
+      dataset.update!(hold_state: Dataset::HOLD_TEMP_METADATA)
+
+      client.update_doi!(dataset: dataset, doi: doi, dataset_url: dataset_url, event: nil)
+      attributes = JSON.parse(@request.body).fetch("data").fetch("attributes")
+
+      expect(attributes).not_to have_key("event")
+      expect(attributes).to include("creators" => [ { "name" => "[Redacted]" } ], "titles" => [ { "title" => "[Redacted]" } ],
+                                    "relatedIdentifiers" => [], "relatedItems" => [], "alternateIdentifiers" => [],
+                                    "subjects" => [], "contributors" => [], "fundingReferences" => [], "rightsList" => [],
+                                    "geoLocations" => [], "version" => nil, "language" => nil, "contentUrl" => [])
+      expect(attributes.fetch("descriptions").first.fetch("description")).not_to include(dataset.description)
+    end
+
+    it "does not publish embargoed metadata when restoring a DOI" do
+      dataset.update!(embargo: Dataset::EMBARGO_METADATA, release_date: Date.current + 10.days)
+
+      client.update_doi!(dataset: dataset, doi: doi, dataset_url: dataset_url)
+      attributes = JSON.parse(@request.body).fetch("data").fetch("attributes")
+
+      expect(attributes).not_to have_key("event")
+      expect(attributes.fetch("titles")).to eq([ { "title" => "[Embargoed]" } ])
+    end
   end
 
   describe "#hide_doi!" do
@@ -169,6 +254,23 @@ RSpec.describe Doi::DataciteClient, type: :service do
           "attributes" => { "event" => "hide" }
         }
       )
+    end
+  end
+
+  describe "#doi_state!" do
+    it "reads the authenticated DOI state" do
+      response = Net::HTTPOK.new("1.1", "200", "OK")
+      response.instance_variable_set(:@read, true)
+      response.instance_variable_set(:@body, '{"data":{"attributes":{"state":"registered"}}}')
+      allow(http).to receive(:request).and_return(response)
+
+      expect(client.doi_state!(doi: doi)).to eq("registered")
+    end
+
+    it "returns nil when the DOI does not exist" do
+      allow(http).to receive(:request).and_return(Net::HTTPNotFound.new("1.1", "404", "Not Found"))
+
+      expect(client.doi_state!(doi: doi)).to be_nil
     end
   end
 

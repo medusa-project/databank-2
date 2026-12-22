@@ -38,12 +38,12 @@ DOI minting and DataCite registration happen during dataset publish.
 Implementation path:
 
 - `DatasetsController#publish` calls `Doi::IdentifierService#mint_for_publish!`.
-- If the dataset already has an identifier, that identifier is reused.
+- If the dataset already has an identifier, that identifier is reused and its DataCite record is created or updated.
 - If no identifier exists, a DOI is generated using `Dataset#generate_doi`.
 - DataCite registration is attempted only when all three values are present:
-	- `doi.api_base_url`
-	- `doi.username`
-	- `doi.password`
+  - `doi.api_base_url`
+  - `doi.username`
+  - `doi.password`
 
 If DataCite is not configured:
 
@@ -63,9 +63,10 @@ Note on draft workflow:
 
 ## DataCite Request Payload
 
-The app sends a JSON:API request to:
+The app sends JSON:API requests to:
 
-- `POST {doi.api_base_url}/dois`
+- `POST {doi.api_base_url}/dois` for a new identifier.
+- `PUT {doi.api_base_url}/dois/{doi}` for an existing identifier.
 
 Headers:
 
@@ -75,12 +76,17 @@ Headers:
 Payload fields currently sent:
 
 - `doi`: generated or existing DOI
-- `event`: `publish`
+- `event`: `publish` or `register` when a state transition is needed
 - `url`: `{app.url}/datasets/{dataset.key}`
 - `titles[0].title`: dataset title
 - `publisher`: dataset publisher, defaulting to `Illinois Data Bank`
-- `publicationYear`: dataset published year (or current year if not yet set)
+- `publicationYear`: release year, published year, or current year, in that order
 - `types.resourceTypeGeneral`: `Dataset`
+- creators, contacts, related identifiers, keywords, license, descriptions, funding, release date, and version where available
+
+The JSON payload follows DataCite's current schema; the app does not select an XML schema version. Metadata embargoes are registered with placeholder metadata. Metadata suppression replaces descriptive fields with redacted values; permanent suppression also hides a findable DOI. Unsuppression restores the dataset metadata.
+
+When a dataset with a metadata embargo is published, a job is scheduled for its release date. Changing that date schedules another check; each job rechecks the current embargo and hold state before updating DataCite. Previously published embargoed datasets need their own release jobs scheduled when deploying this feature. Job execution requires the Solid Queue worker and configured DataCite credentials.
 
 ## Operational Notes
 
@@ -95,8 +101,8 @@ Quick checks:
 1. Confirm config is present in the target environment (`doi.api_base_url`, `doi.username`, `doi.password`).
 2. Confirm `app.url` points to the externally reachable dataset URL base.
 3. Publish a dataset and verify:
-	 - identifier assigned in app,
-	 - expected strict/non-strict behavior on DataCite errors.
+   - identifier assigned in app,
+   - expected strict/non-strict behavior on DataCite errors.
 
 Common failure modes:
 
@@ -125,3 +131,7 @@ Request contracts follow the DataCite guides for
 [updating DOIs](https://support.datacite.org/docs/updating-metadata-with-the-rest-api).
 These offline tests verify the application's current payloads, not acceptance by
 the live API.
+
+## Manual Verification
+
+Confirm the demo system uses the DataCite test environment, then inspect the DOI's metadata and state in Fabrica after publication, suppression, and restoration.
