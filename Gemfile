@@ -15,7 +15,7 @@ else
   gem "nokogiri", ">= 1.19.5"
 end
 # Use the Puma web server [https://github.com/puma/puma]
-gem "puma", "~> 8.0", ">= 8.0.2"
+gem "puma", "~> 8.0"
 # Use JavaScript with ESM import maps [https://github.com/rails/importmap-rails]
 gem "importmap-rails"
 # Hotwire: Turbo + Stimulus
